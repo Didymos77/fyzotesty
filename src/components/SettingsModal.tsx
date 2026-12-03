@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Save, Settings, X } from 'lucide-react';
+import { Mail, Save, Settings, X } from 'lucide-react';
+import { emailSettingsFromSettings, isPlausibleGoogleClientId, parseRecipientList } from '../io/email';
 import type { AppSettings } from '../types/models';
 import { CertificateTemplateSection } from './CertificateTemplateSection';
 
@@ -33,6 +34,9 @@ export function SettingsModal({
   const [allowException2CDefault, setAllowException2CDefault] = useState(
     settings.allowException2CDefault,
   );
+  const [emailDefault, setEmailDefault] = useState('');
+  const [emailAdditional, setEmailAdditional] = useState('');
+  const [googleClientId, setGoogleClientId] = useState('');
   const [applyToSession, setApplyToSession] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -45,13 +49,24 @@ export function SettingsModal({
     setChairperson(settings.chairperson);
     setPrintTotalInHeader(settings.printTotalInHeader);
     setAllowException2CDefault(settings.allowException2CDefault);
+    const email = emailSettingsFromSettings(settings);
+    setEmailDefault(email.defaultRecipient);
+    setEmailAdditional(email.additionalRecipients.join(', '));
+    setGoogleClientId(email.googleClientId);
     setApplyToSession(true);
   }, [open, settings]);
+
+  const defaultParsed = parseRecipientList(emailDefault);
+  const additionalParsed = parseRecipientList(emailAdditional);
+  const emailInvalid = [...defaultParsed.invalid, ...additionalParsed.invalid];
+  const clientIdInvalid = googleClientId.trim() !== '' && !isPlausibleGoogleClientId(googleClientId);
+  const defaultTooMany = defaultParsed.valid.length + defaultParsed.invalid.length > 1;
 
   if (!open) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (emailInvalid.length > 0 || clientIdInvalid || defaultTooMany) return;
     setSaving(true);
     try {
       const orgHeaderLines: [string, string, string] = [line1.trim(), line2.trim(), line3.trim()];
@@ -61,6 +76,11 @@ export function SettingsModal({
         chairperson: chairperson.trim(),
         printTotalInHeader,
         allowException2CDefault,
+        emailDefaultRecipient: defaultParsed.valid[0] ?? '',
+        emailAdditionalRecipients: additionalParsed.valid.filter(
+          (a) => a.toLowerCase() !== (defaultParsed.valid[0] ?? '').toLowerCase(),
+        ),
+        googleClientId: googleClientId.trim(),
       });
       if (applyToSession && onApplyToActiveSession) {
         await onApplyToActiveSession({
@@ -197,6 +217,78 @@ export function SettingsModal({
 
           <CertificateTemplateSection />
 
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Mail className="h-4 w-4 text-[#0f294a]" />
+              E-mailový export
+            </div>
+            <p className="text-xs text-slate-600">
+              Adresy se ukládají jen do tohoto zařízení (a do JSON zálohy). Aplikace nikdy neodešle e-mail
+              sama – odeslání vždy potvrzujete vy v aplikaci Mail.
+            </p>
+            <div>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-600">
+                Výchozí příjemce
+              </label>
+              <input
+                type="text"
+                inputMode="email"
+                autoComplete="off"
+                value={emailDefault}
+                onChange={(e) => setEmailDefault(e.target.value)}
+                placeholder="prijemce@example.cz"
+                className="h-11 w-full rounded-xl border border-slate-300 px-3 text-sm focus:border-blue-600 focus:outline-none"
+              />
+              {defaultTooMany && (
+                <p className="mt-1 text-xs font-semibold text-red-700">
+                  Sem patří jedna adresa; další zadejte do pole níže.
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-600">
+                Další příjemci (volitelné)
+              </label>
+              <input
+                type="text"
+                inputMode="email"
+                autoComplete="off"
+                value={emailAdditional}
+                onChange={(e) => setEmailAdditional(e.target.value)}
+                placeholder="dalsi@example.cz, jina@example.cz"
+                className="h-11 w-full rounded-xl border border-slate-300 px-3 text-sm focus:border-blue-600 focus:outline-none"
+              />
+              {emailInvalid.length > 0 && (
+                <p className="mt-1 text-xs font-semibold text-red-700">
+                  Neplatná adresa: {emailInvalid.join(', ')}
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-600">
+                Google OAuth Client ID (volitelné, jen pro online koncept v Gmailu)
+              </label>
+              <input
+                type="text"
+                autoComplete="off"
+                autoCapitalize="none"
+                value={googleClientId}
+                onChange={(e) => setGoogleClientId(e.target.value)}
+                placeholder="………apps.googleusercontent.com"
+                className="h-11 w-full rounded-xl border border-slate-300 px-3 text-sm focus:border-blue-600 focus:outline-none"
+              />
+              {clientIdInvalid && (
+                <p className="mt-1 text-xs font-semibold text-red-700">
+                  Client ID má tvar „číslo-řetězec.apps.googleusercontent.com“.
+                </p>
+              )}
+              <p className="mt-1 text-xs text-slate-500">
+                Prázdné = funkce vypnutá (výchozí). Nezadávejte klientské tajemství (client secret) – není
+                potřeba.
+              </p>
+            </div>
+          </div>
+
           {activeSessionTitle && onApplyToActiveSession && (
             <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-800">
               <input
@@ -220,7 +312,7 @@ export function SettingsModal({
           </button>
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || emailInvalid.length > 0 || clientIdInvalid || defaultTooMany}
             className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f294a] px-5 text-sm font-semibold text-white hover:bg-[#173a66] disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
