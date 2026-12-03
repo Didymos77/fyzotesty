@@ -1,0 +1,138 @@
+{
+  "version": "2025-PPP-112",
+  "regulation": "ZPPP č. 100/2012 ve znění PPP č. 112/2025 (Příloha č. 2)",
+  "validityMonthsApplicant": 18,
+  "disciplines": {
+    "test_1": {
+      "id": "test_1",
+      "code": "čl",
+      "label": "Člunkový běh 4×10 m",
+      "shortLabel": "Člunek",
+      "unitLabel": "s",
+      "unit": "tenths_s",
+      "direction": "lower_better",
+      "active": true,
+      "thresholds": [
+        160, 155, 150, 145, 140,
+        134, 128, 123, 119, 116,
+        114, 112, 110, 108, 105,
+        103, 101, 98, 96, 94
+      ],
+      "above20": {
+        "baseValue": 94,
+        "step": 2,
+        "pointsPerStep": 1
+      }
+    },
+    "test_2": {
+      "id": "test_2",
+      "code": "př",
+      "label": "Přítah na hrazdě (opakovaně)",
+      "shortLabel": "Přítahy",
+      "unitLabel": "poč.",
+      "unit": "reps",
+      "direction": "higher_better",
+      "active": false,
+      "thresholds": [
+        null, null, 1, 2, 3,
+        4, 5, 6, 7, 8,
+        9, 10, 11, 12, 13,
+        14, 15, 16, 17, 18
+      ],
+      "above20": {
+        "baseValue": 18,
+        "step": 1,
+        "pointsPerStep": 1
+      }
+    },
+    "test_3": {
+      "id": "test_3",
+      "code": "kl",
+      "label": "Klik – vzpor ležmo",
+      "shortLabel": "Kliky",
+      "unitLabel": "poč.",
+      "unit": "reps",
+      "direction": "higher_better",
+      "active": true,
+      "thresholds": [
+        12, 14, 16, 18, 20,
+        22, 24, 26, 28, 30,
+        32, 34, 36, 38, 40,
+        41, 43, 45, 47, 49
+      ],
+      "above20": {
+        "baseValue": 49,
+        "step": 2,
+        "pointsPerStep": 1
+      }
+    },
+    "test_4": {
+      "id": "test_4",
+      "code": "cmt",
+      "label": "Celomotorický test (2 min)",
+      "shortLabel": "CMT",
+      "unitLabel": "poč.",
+      "unit": "reps",
+      "direction": "higher_better",
+      "active": true,
+      "thresholds": [
+        12, 14, 16, 18, 20,
+        22, 24, 26, 28, 30,
+        32, 34, 36, 38, 40,
+        41, 43, 45, 47, 49
+      ],
+      "above20": {
+        "baseValue": 49,
+        "step": 2,
+        "pointsPerStep": 1
+      }
+    },
+    "test_5": {
+      "id": "test_5",
+      "code": "běh",
+      "label": "Běh na 1000 m",
+      "shortLabel": "Běh 1 km",
+      "unitLabel": "min:s",
+      "unit": "seconds",
+      "direction": "lower_better",
+      "active": true,
+      "thresholds": [
+        360, 345, 330, 315, 300,
+        290, 280, 270, 260, 250,
+        240, 230, 220, 210, 200,
+        190, 185, 180, 175, 170
+      ],
+      "above20": {
+        "baseValue": 170,
+        "step": 5,
+        "pointsPerStep": 1
+      }
+    }
+  },
+  "groups": {
+    "2": {
+      "label": "2. skupina",
+      "requiredTests": ["test_1", "test_3", "test_4", "test_5"],
+      "minPerTest": 4,
+      "minTotal": 36
+    },
+    "2C": {
+      "label": "Podskupina 2C",
+      "requiredTests": ["test_1", "test_3", "test_4", "test_5"],
+      "minPerTest": null,
+      "minTotal": 25
+    },
+    "3": {
+      "label": "3. skupina",
+      "requiredTests": ["test_1", "test_4", "test_5"],
+      "minPerTest": 1,
+      "minTotal": 18
+    },
+    "4": {
+      "label": "4. skupina",
+      "requiredTests": ["test_1", "test_4", "test_5"],
+      "minPerTest": null,
+      "minTotal": 9
+    }
+  }
+}

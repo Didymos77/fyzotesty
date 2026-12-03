@@ -1,0 +1,430 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Ban,
+  CornerDownLeft,
+  Delete,
+  Eraser,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Timer,
+} from 'lucide-react';
+import {
+  calculateDisciplinePoints,
+  formatRunSeconds,
+  formatShuttleTenths,
+  parseRepsInput,
+  parseRunInput,
+  parseShuttleInput,
+  SCORING_CONFIG,
+} from '../engine/scoring';
+import type { DisciplineId, GroupCode, Participant } from '../types/models';
+import { playBeep, playTimerFinishChime } from '../utils/audio';
+
+interface NumericKeypadProps {
+  disciplineId: DisciplineId;
+  participant: Participant;
+  group: GroupCode;
+  onSaveValue: (rawInteger: number) => void;
+  onSaveDnsDnf: () => void;
+  onClearPerformance: () => void;
+  onOpenGroupStopwatch?: () => void;
+}
+
+function getInitialBuffer(disciplineId: DisciplineId, participant: Participant): string {
+  const perf = participant.performances[disciplineId];
+  if (!perf || perf.status === 'dns_dnf') return '';
+  if (disciplineId === 'test_1' && 'tenthsSec' in perf) {
+    return formatShuttleTenths(perf.tenthsSec);
+  }
+  if ((disciplineId === 'test_3' || disciplineId === 'test_4') && 'reps' in perf) {
+    return String(perf.reps);
+  }
+  if (disciplineId === 'test_5' && 'totalSec' in perf) {
+    return formatRunSeconds(perf.totalSec);
+  }
+  return '';
+}
+
+export function NumericKeypad({
+  disciplineId,
+  participant,
+  group,
+  onSaveValue,
+  onSaveDnsDnf,
+  onClearPerformance,
+  onOpenGroupStopwatch,
+}: NumericKeypadProps) {
+  const [buffer, setBuffer] = useState(() => getInitialBuffer(disciplineId, participant));
+  const [cmtSecondsLeft, setCmtSecondsLeft] = useState(120);
+  const [cmtRunning, setCmtRunning] = useState(false);
+  const cmtIntervalRef = useRef<number | null>(null);
+
+  // Sync buffer whenever active participant or discipline changes
+  useEffect(() => {
+    setBuffer(getInitialBuffer(disciplineId, participant));
+  }, [participant.id, disciplineId, participant.updatedAt]);
+
+  // CMT 2-minute countdown timer
+  useEffect(() => {
+    if (!cmtRunning) {
+      if (cmtIntervalRef.current) {
+        window.clearInterval(cmtIntervalRef.current);
+        cmtIntervalRef.current = null;
+      }
+      return;
+    }
+    cmtIntervalRef.current = window.setInterval(() => {
+      setCmtSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setCmtRunning(false);
+          playTimerFinishChime();
+          return 0;
+        }
+        if (prev === 11 || prev === 4 || prev === 3 || prev === 2) {
+          playBeep(700, 90, 0.2);
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => {
+      if (cmtIntervalRef.current) {
+        window.clearInterval(cmtIntervalRef.current);
+        cmtIntervalRef.current = null;
+      }
+    };
+  }, [cmtRunning]);
+
+  const parseCurrent = (): number | null => {
+    if (!buffer.trim()) return null;
+    if (disciplineId === 'test_1') return parseShuttleInput(buffer);
+    if (disciplineId === 'test_3' || disciplineId === 'test_4') return parseRepsInput(buffer);
+    if (disciplineId === 'test_5') return parseRunInput(buffer);
+    return null;
+  };
+
+  const parsedValue = parseCurrent();
+  const livePoints =
+    parsedValue !== null ? calculateDisciplinePoints(disciplineId, parsedValue) : null;
+
+  const minPerTest = SCORING_CONFIG.groups[group].minPerTest;
+  const meetsMin = livePoints === null || minPerTest === null || livePoints >= minPerTest;
+
+  const formattedPreview = (): string => {
+    if (parsedValue === null) {
+      if (buffer.trim()) return 'Neplatný tvar';
+      if (participant.performances[disciplineId]?.status === 'dns_dnf') return 'DNS / DNF (0 b.)';
+      return '—';
+    }
+    if (disciplineId === 'test_1') return `${formatShuttleTenths(parsedValue)} s`;
+    if (disciplineId === 'test_5') return formatRunSeconds(parsedValue);
+    return `${parsedValue} opak.`;
+  };
+
+  const appendKey = (key: string) => {
+    setBuffer((prev) => {
+      if (key === ',' && disciplineId === 'test_1') {
+        if (prev.includes(',') || prev.includes('.')) return prev;
+        return prev ? `${prev},` : '0,';
+      }
+      if (key === ':' && disciplineId === 'test_5') {
+        if (prev.includes(':')) return prev;
+        return prev ? `${prev}:` : '3:';
+      }
+      if (!/^\d$/.test(key)) return prev;
+
+      if (disciplineId === 'test_1') {
+        if (prev.includes(',') && prev.split(',')[1].length >= 1) return prev;
+        if (!prev.includes(',') && prev.length >= 3) return prev;
+        return prev + key;
+      }
+      if (disciplineId === 'test_5') {
+        // Strip colon and reformat nicely when 3 or 4 digits typed
+        const digits = prev.replace(':', '') + key;
+        if (digits.length > 4) return prev;
+        if (digits.length === 3) return `${digits[0]}:${digits.slice(1)}`;
+        if (digits.length === 4) return `${digits.slice(0, 2)}:${digits.slice(2)}`;
+        return digits;
+      }
+      // Reps
+      if (prev.length >= 3) return prev;
+      return prev === '0' ? key : prev + key;
+    });
+  };
+
+  const handleBackspace = () => {
+    setBuffer((prev) => {
+      if (!prev) return '';
+      if (disciplineId === 'test_5' && prev.includes(':')) {
+        const digits = prev.replace(':', '').slice(0, -1);
+        if (digits.length === 3) return `${digits[0]}:${digits.slice(1)}`;
+        return digits;
+      }
+      return prev.slice(0, -1);
+    });
+  };
+
+  const handleIncrementRep = () => {
+    const current = parseRepsInput(buffer) ?? 0;
+    setBuffer(String(Math.min(999, current + 1)));
+  };
+
+  const handleCommit = () => {
+    if (parsedValue === null) return;
+    onSaveValue(parsedValue);
+  };
+
+  // Support hardware keyboard on iPad / desktop
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT') &&
+        target.getAttribute('data-keypad-display') !== 'true'
+      ) {
+        return;
+      }
+      if (/^\d$/.test(e.key)) {
+        e.preventDefault();
+        appendKey(e.key);
+      } else if ((e.key === ',' || e.key === '.') && disciplineId === 'test_1') {
+        e.preventDefault();
+        appendKey(',');
+      } else if (e.key === ':' && disciplineId === 'test_5') {
+        e.preventDefault();
+        appendKey(':');
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleBackspace();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        handleCommit();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        setBuffer('');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  const hintText =
+    disciplineId === 'test_1'
+      ? 'Zadejte např. 108 nebo 10,8 → 10,8 s'
+      : disciplineId === 'test_5'
+        ? 'Zadejte např. 359 → 3:59 (sekundy 00–59)'
+        : 'Zadejte počet opakování nebo klepejte +1';
+
+  const specialKey =
+    disciplineId === 'test_1'
+      ? { label: ',', value: ',' }
+      : disciplineId === 'test_5'
+        ? { label: ':', value: ':' }
+        : { label: '+1', value: '+1' };
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Live input display + instant score */}
+      <div className="rounded-2xl border-2 border-slate-200 bg-slate-50 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              {SCORING_CONFIG.disciplines[disciplineId].label}
+            </div>
+            <input
+              type="text"
+              readOnly
+              inputMode="none"
+              data-keypad-display="true"
+              value={buffer}
+              placeholder={
+                disciplineId === 'test_1'
+                  ? '10,8'
+                  : disciplineId === 'test_5'
+                    ? '3:59'
+                    : '0'
+              }
+              aria-label="Zadaný výkon"
+              className="mt-0.5 w-full bg-transparent text-4xl font-black tracking-tight text-slate-900 tabular-nums focus:outline-none placeholder:text-slate-300"
+            />
+            <div className="mt-1 text-xs text-slate-500">{hintText}</div>
+          </div>
+
+          <div className="shrink-0 text-right">
+            <div className="text-xs font-semibold uppercase text-slate-500">Náhled / body</div>
+            <div className="text-base font-bold text-slate-700 tabular-nums">
+              {formattedPreview()}
+            </div>
+            {livePoints !== null && (
+              <div
+                className={`mt-1 inline-flex items-center rounded-xl px-3 py-1 text-xl font-black tabular-nums ${
+                  meetsMin
+                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                    : 'bg-red-100 text-red-800 border border-red-300'
+                }`}
+              >
+                {livePoints} b.
+                {!meetsMin && minPerTest !== null && (
+                  <span className="ml-1.5 text-xs font-bold">(min {minPerTest})</span>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Discipline-specific quick helpers */}
+        {disciplineId === 'test_4' && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+            <div className="flex items-center gap-2">
+              <Timer className="h-5 w-5 text-blue-700" />
+              <span className="text-xs font-bold uppercase text-slate-600">Odpočet CMT 2:00</span>
+              <span
+                className={`rounded-lg px-2.5 py-1 text-lg font-black tabular-nums ${
+                  cmtSecondsLeft <= 10
+                    ? 'bg-red-100 text-red-700'
+                    : 'bg-white text-slate-900 border border-slate-200'
+                }`}
+              >
+                {formatRunSeconds(cmtSecondsLeft)}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (cmtSecondsLeft === 0) setCmtSecondsLeft(120);
+                  playBeep(880, 120, 0.25);
+                  setCmtRunning((r) => !r);
+                }}
+                className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold text-white transition ${
+                  cmtRunning ? 'bg-amber-600 hover:bg-amber-700' : 'bg-blue-700 hover:bg-blue-800'
+                }`}
+              >
+                {cmtRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                {cmtRunning ? 'Pauza' : 'Start'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCmtRunning(false);
+                  setCmtSecondsLeft(120);
+                }}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                title="Resetovat odpočet 2:00"
+              >
+                <RotateCcw className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {disciplineId === 'test_5' && onOpenGroupStopwatch && (
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200 pt-3">
+            <span className="text-xs text-slate-600">
+              Běží skupina najednou? Použijte hromadné stopky a klepejte na dobíhající čísla.
+            </span>
+            <button
+              type="button"
+              onClick={onOpenGroupStopwatch}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-700 px-3.5 text-sm font-bold text-white hover:bg-indigo-800 active:scale-95 transition"
+            >
+              <Timer className="h-4 w-4" />
+              Hromadné stopky
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Large Touch Numeric Keypad (iPad friendly >= 56px tall keys) */}
+      <div className="grid grid-cols-3 gap-2">
+        {['7', '8', '9', '4', '5', '6', '1', '2', '3'].map((digit) => (
+          <button
+            key={digit}
+            type="button"
+            onClick={() => appendKey(digit)}
+            className="h-14 sm:h-16 rounded-xl border border-slate-300 bg-white text-2xl font-bold text-slate-900 shadow-xs hover:bg-slate-50 active:scale-95 active:bg-blue-50 transition tabular-nums"
+          >
+            {digit}
+          </button>
+        ))}
+
+        <button
+          type="button"
+          onClick={() => {
+            if (specialKey.value === '+1') handleIncrementRep();
+            else appendKey(specialKey.value);
+          }}
+          className={`h-14 sm:h-16 rounded-xl border text-xl font-bold shadow-xs active:scale-95 transition ${
+            specialKey.value === '+1'
+              ? 'border-blue-300 bg-blue-50 text-blue-900 hover:bg-blue-100'
+              : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200'
+          }`}
+        >
+          {specialKey.value === '+1' ? (
+            <span className="inline-flex items-center gap-1">
+              <Plus className="h-5 w-5" /> 1
+            </span>
+          ) : (
+            specialKey.label
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => appendKey('0')}
+          className="h-14 sm:h-16 rounded-xl border border-slate-300 bg-white text-2xl font-bold text-slate-900 shadow-xs hover:bg-slate-50 active:scale-95 active:bg-blue-50 transition tabular-nums"
+        >
+          0
+        </button>
+
+        <button
+          type="button"
+          onClick={handleBackspace}
+          aria-label="Smazat poslední znak"
+          className="flex h-14 sm:h-16 items-center justify-center rounded-xl border border-slate-300 bg-slate-100 text-slate-800 shadow-xs hover:bg-slate-200 active:scale-95 transition"
+        >
+          <Delete className="h-6 w-6" />
+        </button>
+      </div>
+
+      {/* Primary & Secondary Action Buttons */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+        <button
+          type="button"
+          onClick={onSaveDnsDnf}
+          className="sm:col-span-3 inline-flex h-14 items-center justify-center gap-1.5 rounded-xl border border-red-300 bg-red-50 px-3 text-sm font-bold text-red-800 hover:bg-red-100 active:scale-95 transition"
+        >
+          <Ban className="h-4 w-4" />
+          DNS / DNF (0 b.)
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setBuffer('');
+            onClearPerformance();
+          }}
+          className="sm:col-span-3 inline-flex h-14 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 active:scale-95 transition"
+        >
+          <Eraser className="h-4 w-4" />
+          Vymazat
+        </button>
+
+        <button
+          type="button"
+          disabled={parsedValue === null}
+          onClick={handleCommit}
+          className="sm:col-span-6 inline-flex h-14 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 text-base font-black text-white shadow-md hover:bg-emerald-800 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 transition"
+        >
+          ULOŽIT A DALŠÍ
+          <CornerDownLeft className="h-5 w-5" />
+        </button>
+      </div>
+    </div>
+  );
+}

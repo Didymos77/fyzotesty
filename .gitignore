@@ -1,0 +1,37 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+
+# Podklady, šablony osvědčení, exporty a osobní data NIKDY do repozitáře
+uploads/
+upload/
+podklady/
+sablony/
+templates/
+exports/
+export/
+*.pdf
+*.docx
+*.doc
+*.rtf
+*.odt
+*.xml
+*.xlsx
+*.xls
+*.csv
+*.zip
+*.7z
+*.rar
+zaloha-*.json
+*_zaloha_fyzotesty.json
+*.bak
+
+# Obrázky podpisů/razítek: povoleny jsou jen ikony aplikace
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.heic
+*.webp
+!public/icons/*.png
