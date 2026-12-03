@@ -24,7 +24,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
         : 'bg-emerald-900 text-emerald-50 border-emerald-700';
 
   return (
-    <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 px-4 w-full max-w-xl safe-bottom pointer-events-none">
+    <div className="pointer-events-none fixed left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] z-[60] w-full max-w-xl -translate-x-1/2 px-4">
       <div
         className={`pointer-events-auto flex items-center gap-3 rounded-xl border px-4 py-3 shadow-xl ${bgClass}`}
       >

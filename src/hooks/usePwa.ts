@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { registerSW } from 'virtual:pwa-register';
 
 export interface PwaState {
@@ -9,7 +9,13 @@ export interface PwaState {
   storagePersisted: boolean | null;
   applyUpdate: () => void;
   dismissUpdate: () => void;
+  /** Looks for a new service worker; resolves with the outcome. Never reloads by itself. */
+  checkForUpdate: () => Promise<UpdateCheckResult>;
 }
+
+export type UpdateCheckResult = 'update-available' | 'up-to-date' | 'offline' | 'unavailable';
+
+const UPDATE_WAIT_MS = 8000;
 
 export function usePwa(): PwaState {
   const [offlineReady, setOfflineReady] = useState(false);
@@ -19,6 +25,9 @@ export function usePwa(): PwaState {
   );
   const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
   const [updateFn, setUpdateFn] = useState<(() => Promise<void>) | null>(null);
+  const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const needRefreshRef = useRef(false);
+  needRefreshRef.current = needRefresh;
 
   const isStandalone =
     typeof window !== 'undefined' &&
@@ -44,6 +53,7 @@ export function usePwa(): PwaState {
         setNeedRefresh(true);
       },
       onRegisteredSW(_swUrl, registration) {
+        registrationRef.current = registration ?? null;
         if (registration?.active) {
           setOfflineReady(true);
         }
@@ -64,6 +74,29 @@ export function usePwa(): PwaState {
     };
   }, []);
 
+  const checkForUpdate = useCallback(async (): Promise<UpdateCheckResult> => {
+    if (needRefreshRef.current) return 'update-available';
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return 'offline';
+    const registration =
+      registrationRef.current ??
+      ('serviceWorker' in navigator
+        ? ((await navigator.serviceWorker.getRegistration()) ?? null)
+        : null);
+    if (!registration) return 'unavailable';
+    try {
+      await registration.update();
+    } catch {
+      return navigator.onLine ? 'unavailable' : 'offline';
+    }
+    const deadline = Date.now() + UPDATE_WAIT_MS;
+    while (Date.now() < deadline) {
+      if (needRefreshRef.current || registration.waiting) return 'update-available';
+      if (!registration.installing) return 'up-to-date';
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+    }
+    return needRefreshRef.current || registration.waiting ? 'update-available' : 'up-to-date';
+  }, []);
+
   return {
     offlineReady,
     needRefresh,
@@ -78,5 +111,6 @@ export function usePwa(): PwaState {
       }
     },
     dismissUpdate: () => setNeedRefresh(false),
+    checkForUpdate,
   };
 }

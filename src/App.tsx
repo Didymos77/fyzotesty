@@ -22,6 +22,7 @@ import {
   updateSession,
 } from './db/database';
 import { evaluateParticipant } from './engine/scoring';
+import { isStoredStopwatchRunning } from './engine/stopwatch';
 import { usePwa } from './hooks/usePwa';
 import { type ImportedRowPreview, previewRowsToParticipants } from './io/importer';
 import type {
@@ -134,6 +135,20 @@ export function App() {
       : 0;
     return { total, present, numbered, completed };
   }, [sessionParticipants, activeSession]);
+
+  const confirmLeaveRunningStopwatch = (): boolean => {
+    if (activeTab !== 'field' || !activeSessionId) return true;
+    if (!isStoredStopwatchRunning(activeSessionId, Date.now())) return true;
+    return window.confirm(
+      'Hromadné stopky 1000 m právě běží. Čas ani kola se neztratí (stopky poběží dál na pozadí), ale dokud se nevrátíte do kroku 3. Terén, nelze zapisovat doběhy.\n\nOpravdu odejít z kroku 3?',
+    );
+  };
+
+  const handleSelectTab = (tab: SessionTab) => {
+    if (tab === activeTab) return;
+    if (!confirmLeaveRunningStopwatch()) return;
+    setActiveTab(tab);
+  };
 
   const handleCreateSession = async (data: {
     title: string;
@@ -295,7 +310,9 @@ export function App() {
       }
       await db.sessions.update(activeSessionId, { updatedAt: now });
     });
-    showToast(`Všichni (${sessionParticipants.length}) označeni jako přítomní.`);
+    showToast(
+      `Všichni (${sessionParticipants.length}) označeni jako přítomní. Ty, kdo nepřišli, odškrtněte klepnutím na „Přítomen“.`,
+    );
   };
 
   const handleRemoveAbsent = async (includePending: boolean) => {
@@ -412,8 +429,11 @@ export function App() {
           <TopBar
             session={activeSession}
             activeTab={activeTab}
-            onSelectTab={setActiveTab}
-            onBackHome={() => setActiveSessionId(null)}
+            onSelectTab={handleSelectTab}
+            onBackHome={() => {
+              if (!confirmLeaveRunningStopwatch()) return;
+              setActiveSessionId(null);
+            }}
             onOpenSettings={() => setSettingsOpen(true)}
             onOpenHelp={() => setHelpOpen(true)}
             pwa={pwa}
@@ -470,7 +490,7 @@ export function App() {
                 }
                 onSavePerformance={handleSavePerformance}
                 onToast={showToast}
-                onGoToResults={() => setActiveTab('results')}
+                onGoToResults={() => handleSelectTab('results')}
               />
             )}
 

@@ -166,18 +166,33 @@ export async function restoreSessionBackup(payload: SessionBackupPayload): Promi
     throw new Error('Neplatný formát JSON zálohy termínu.');
   }
 
+  const text = (value: unknown): string => (typeof value === 'string' ? value : '');
   const now = new Date().toISOString();
   const newSessionId = createUuid();
   const restoredSession: TestSession = {
     ...payload.session,
     id: newSessionId,
     title: payload.session.title || `Obnovený termín ${payload.session.testDate}`,
+    location: text(payload.session.location),
+    chairperson: text(payload.session.chairperson),
+    orgHeaderLines: [
+      text(payload.session.orgHeaderLines?.[0]),
+      text(payload.session.orgHeaderLines?.[1]),
+      text(payload.session.orgHeaderLines?.[2]),
+    ],
     updatedAt: now,
     lastBackupAt: payload.exportedAt || now,
   };
 
   const restoredParticipants: Participant[] = payload.participants.map((p, idx) => ({
     ...p,
+    rank: text(p.rank),
+    titleBefore: text(p.titleBefore),
+    lastName: text(p.lastName),
+    firstName: text(p.firstName),
+    serviceId: text(p.serviceId),
+    birthDateRaw: text(p.birthDateRaw),
+    note: text(p.note),
     id: createUuid(),
     sessionId: newSessionId,
     order: typeof p.order === 'number' ? p.order : idx + 1,

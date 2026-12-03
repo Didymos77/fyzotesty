@@ -14,6 +14,7 @@ import {
   Upload,
   WifiOff,
 } from 'lucide-react';
+import { PwaUpdateButton } from '../components/PwaUpdateButton';
 import type { PwaState } from '../hooks/usePwa';
 import { deliverFile } from '../io/exporter';
 import {
@@ -166,6 +167,8 @@ export function HomeView({
                   : 'Ukládám do offline paměti…'
                 : 'Běží v režimu offline'}
             </span>
+
+            <PwaUpdateButton pwa={pwa} />
 
             <button
               type="button"

@@ -7,12 +7,13 @@
 ## 1. Spuštění a nasazení
 
 ### Varianta A – Připravený produkční balíček (`dist/`)
-Složka `dist/` obsahuje kompletní statickou aplikaci (HTML, JS, CSS, české fonty Liberation, ikony a Service Worker). Stačí ji nasadit na libovolný HTTPS statický hosting (např. GitHub Pages, Cloudflare Pages, Netlify nebo interní webový server) **nebo** spustit lokálně na počítači:
+Složka `dist/` obsahuje kompletní statickou aplikaci (HTML, JS, CSS, české fonty Liberation, ikony a Service Worker). `dist/` se do repozitáře necommituje – nejdřív ji vytvořte (`npm install && npm run build`). Pak ji nasaďte na libovolný HTTPS statický hosting (např. GitHub Pages, Cloudflare Pages, Netlify nebo interní webový server) **nebo** spusťte lokálně na počítači:
 
 ```bash
-npx serve dist
-# nebo z kořene projektu:
 npm install
+npm run build
+npx serve dist
+# nebo bez ruční služby:
 npm run preview -- --host
 ```
 
@@ -55,7 +56,8 @@ Aplikace používá relativní `base: './'`, takže funguje na podadrese `/fyzot
 2. Vyčkejte 2–3 sekundy, až se v horní liště rozsvítí zelený indikátor **„Offline připraveno“**.
 3. Klepněte na ikonu **Sdílet** (čtverec se šipkou nahoru) → vyberte **„Přidat na plochu“** → potvrďte **Přidat**.
 4. Aplikaci následně spouštějte **pouze přes ikonu „Fyzotesty“ na ploše iPadu** (celoobrazovkový režim a ochrana proti 7dennímu mazání dat Safari ITP).
-5. **Ověření offline režimu:** Zapněte na iPadu **Režim letadlo**, otevřete ikonu na ploše, zadejte testovací výkon a vygenerujte PDF osvědčení. Vše musí běžet bez internetu.
+5. **Aktualizace aplikace:** na úvodní obrazovce i v horní liště termínu je tlačítko **Aktualizovat**. Klepnutím aplikace (při připojení k internetu) zkontroluje novou verzi a pokud existuje, načte ji; jinak napíše „Máte nejnovější verzi“. Když je nová verze již stažená, tlačítko zežloutne a bliká („Aktualizovat (nová verze)“). Data v zařízení se aktualizací nemažou.
+6. **Ověření offline režimu:** Zapněte na iPadu **Režim letadlo**, otevřete ikonu na ploše, zadejte testovací výkon a vygenerujte PDF osvědčení. Vše musí běžet bez internetu.
 
 ---
 
@@ -75,9 +77,9 @@ Aplikace používá relativní `base: './'`, takže funguje na podadrese `/fyzot
 
 ### Krok 2 – Prezence & Čísla (na místě podle dokladu)
 - Před zahájením disciplín ověřte u každého přihlášeného **jméno a datum narození** podle služebního průkazu / OP.
-- Klepněte na **Přítomen** nebo **Nepřítomen** (případně **+ Přidat neohlášeného**).
+- Nejrychleji: klepněte na **Označit všechny přítomné** a potom u těch, kdo nepřišli, klepněte na zelené **Přítomen** (změní se na **Nepřítomen**). Jednotlivě lze také klepat na **Přítomen** / **Nepřítomen**; chybějící osobu přidáte tlačítkem **Doplnit osobu**.
 - Klepněte na **Vyřadit nepřítomné** – nepřítomní zmizí ze seznamu.
-- Klepněte na **Přiřadit startovní čísla (1–N)** – přítomným se automaticky přidělí čísla (dle pořadí nebo abecedy). Jakékoliv startovní číslo lze kdykoliv ručně přepsat přímo v řádku.
+- Klepněte na **Automaticky přiřadit startovní čísla (1..N)** (dle pořadí v seznamu) nebo **Přiřadit čísla podle abecedy** – přítomným se přidělí čísla 1–N. Jakékoliv startovní číslo lze kdykoliv ručně přepsat přímo v řádku.
 
 ### Krok 3 – Terén (zadávání disciplín)
 - Přepínejte mezi 4 disciplínami: **Člunkový běh 4×10 m**, **Kliky**, **CMT (2 min)** a **Běh 1000 m**.
@@ -85,8 +87,8 @@ Aplikace používá relativní `base: './'`, takže funguje na podadrese `/fyzot
 - Vlastní dotyková klávesnice neskrývá obrazovku systémovou klávesnicí iPadu:
   - Člunkový běh: zadání např. `107` se samo vyhodnotí jako `10,7 s` (lze psát i s čárkou/tečkou).
   - Běh 1000 m: zadání `359` se vyhodnotí jako `3:59` (k dispozici jsou i **Hromadné stopky** s počítáním kol, viz níže).
-  - CMT: vestavěný **odpočet 2:00** se zvukovým signálem a tlačítkem `+1`. Odpočet navíc krátce **dvakrát pípne při zbývající 1:00, 0:30 a 0:15** (pípání funguje offline, zvuk iPadu nesmí být ztlumený).
-- Po kliknutí na **ULOŽIT A DALŠÍ** se výkon ihned uloží do zařízení a kurzor skočí na dalšího nezadaného účastníka.
+  - CMT: vestavěný **odpočet 2:00** (počítá se podle systémových hodin, takže ho uspání iPadu nezpomalí) se zvukovým signálem a tlačítkem `+1`. Odpočet navíc krátce **dvakrát pípne při zbývající 1:00, 0:30 a 0:15** (pípání funguje offline, zvuk iPadu nesmí být ztlumený).
+- Po klepnutí na **POTVRDIT A DALŠÍ** se výkon ihned uloží do zařízení a kurzor skočí na dalšího nezadaného účastníka. Tlačítko Potvrdit je přišpendlené ve spodní části obrazovky a klávesnice se přizpůsobí výšce displeje iPadu (na výšku i na šířku, s respektováním lišty Safari a spodního pruhu iPadu).
 
 #### Hromadné stopky Běhu (více kol)
 1. U disciplíny **Běh** otevřete **Hromadné stopky**. Stopky se spouští **jednou pro všechny** tlačítkem **START** (společný start) a jedny běží pro celou skupinu.
@@ -94,13 +96,13 @@ Aplikace používá relativní `base: './'`, takže funguje na podadrese `/fyzot
 3. Při každém průchodu klepněte na **startovní číslo** běžce (kartu s číslem). Tím se mu zapíše kolo; aktuální stav je vidět na kartě jako např. **2/3** a v pruhu kol pod ním. Omylem zapsané kolo vrátíte tlačítkem **Kolo** (↩) na kartě. Opakované klepnutí na stejné číslo během 1,5 s se ignoruje.
 4. Jakmile běžec **vstoupí do posledního kola**, zobrazí se výrazné červené upozornění **POSLEDNÍ KOLO** s číslem a jménem, zazní dvojité pípnutí a karta zůstane červeně zvýrazněná se štítkem „Poslední kolo“.
 5. Klepnutí na číslo běžce v posledním kole je **cíl**: jeho čas se **automaticky zapíše ze společných stopek** (stejně jako dříve) a karta zezelená s časem a body. Zápis lze tlačítkem **Zrušit** vrátit; běžec se pak vrátí do posledního kola.
-6. Klepání na čísla funguje až po spuštění stopek. Tlačítko **Reset** vynuluje stopky i počítadla kol (již uložené časy zůstanou).
-7. **Rozběhy a filtry (pro větší skupiny):** nad kartami je lišta **Všichni / Rozběh 1 / Rozběh 2 …** (tlačítka **+** / **−** přidají nebo odeberou poslední rozběh; u každého je vidět počet v cíli/celkem). Vyberte rozběh, zapněte **Přiřadit běžce** a klepáním na karty běžce do rozběhu zařaďte či vyřaďte (kdykoli, i za běhu; časy se v tomto režimu nezapisují). Potom se po výběru rozběhu zobrazí jen jeho karty. Přiřazení se pamatuje v zařízení.
+6. Klepání na čísla funguje až po spuštění stopek. Tlačítko **Reset** vynuluje stopky i počítadla kol (již uložené časy zůstanou). Stopky se počítají podle systémových hodin a stav (čas, kola) se průběžně ukládá do zařízení: uspání iPadu, zavření okna stopek (**Skrýt**) ani přepnutí kroku nahoře čas neztratí. Při pokusu odejít z kroku 3 za běhu stopek aplikace upozorní; na kartě v kroku 3 je pruh „Hromadné stopky běží na pozadí“ s tlačítkem **Otevřít**.
+7. **Rozběhy a filtry (pro větší skupiny):** nad kartami je lišta **Všichni / Rozběh 1 / Rozběh 2 …** (tlačítka **+** / **−** přidají nebo odeberou poslední rozběh; u každého je vidět počet v cíli/celkem). Vyberte rozběh, zapněte **Přiřadit běžce do R…** a klepáním na karty běžce do rozběhu zařaďte či vyřaďte, nebo rychle zadejte **od – do** (např. 1–10) a klepněte na **Zařadit čísla do Rozběhu N** (kdykoli, i za běhu; časy se v tomto režimu nezapisují; ukončíte tlačítkem **Hotovo**). Potom se po výběru rozběhu zobrazí jen jeho karty. Přiřazení se pamatuje v zařízení **pro daný termín**. Typický postup: Rozběh 1 = čísla 1–10 → START, doběhy → **Reset**; Rozběh 2 = čísla 11–20 → znovu START.
 8. Filtr **jen bez času** skryje běžce s již uloženým časem (lze kombinovat s rozběhem). Hotoví zůstávají zelení, nedokončení jantaroví. Pro další rozběh stačí **Reset** (uložené časy zůstanou), vybrat další rozběh a znovu **START**.
 
 ### Krok 4 – Výsledky & Export
 - Přehled bodů, splnění minima v jednotlivých disciplínách (červené zvýraznění pod 4 b.), splnění na výjimku **2C** (modrý štítek) a platnosti osvědčení (`+18 měsíců` jen při splnění; při nesplnění zůstává prázdná).
-- **Osvědčení PDF (A4 na výšku):** bez podpisu a razítka (volné místo pro fyzický podpis a razítko komise), volitelný slabý součet bodů vpravo nahoře v záhlaví, možnost hromadného PDF (všichni / jen Splnil(a) / ruční výběr) i jednotlivých PDF v ZIPu.
+- **Osvědčení PDF (A4 na výšku):** s nahranou šablonou (podpis a razítko, viz sekce 1a) se hodnoty doplní do šablony; bez šablony aplikace upozorní a vytiskne formulář bez podpisu a razítka (volné místo pro fyzický podpis a razítko komise); volitelný slabý součet bodů vpravo nahoře v záhlaví, možnost hromadného PDF (všichni / jen Splnil(a) / ruční výběr) i jednotlivých PDF v ZIPu.
 - **Souhrnný export:** Excel (`.xlsx`), CSV (UTF-8 BOM), tiskové PDF (A4 na šířku) a **Exportovat vše (ZIP)** včetně kompletní JSON zálohy.
 
 ### Odeslání výstupů e-mailem
