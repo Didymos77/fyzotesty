@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { unzipSync } from 'fflate';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Participant, TestSession } from '../types/models';
 import {
@@ -203,6 +203,34 @@ describe('Certificate template (user-uploaded background layer)', () => {
     const blank = await PDFDocument.create();
     blank.addPage([595.28, 841.89]);
     await expect(buildTemplateAsset('blank.pdf', await blank.save())).rejects.toThrow();
+  });
+
+  it('fills the uploaded template with Sans values only; draws the full Serif page only without a template', async () => {
+    const baseFontNames = async (bytes: Uint8Array) => {
+      const doc = await PDFDocument.load(bytes);
+      const names: string[] = [];
+      for (const [, obj] of doc.context.enumerateIndirectObjects()) {
+        if (!(obj instanceof PDFDict)) continue;
+        const base = obj.get(PDFName.of('BaseFont'));
+        if (base instanceof PDFName) names.push(base.decodeText());
+      }
+      return names;
+    };
+    const template = await buildTemplateAsset('sablona.pdf', await makeBlankPdf());
+
+    const filled = await baseFontNames(
+      await generateCertificatesPdf([participant, { ...participant, id: 'p-2' }], testSession, {
+        printTotalInHeader: true,
+        template,
+      }),
+    );
+    expect(filled.some((n) => n.includes('LiberationSans'))).toBe(true);
+    expect(filled.some((n) => n.includes('LiberationSerif'))).toBe(false);
+
+    const fallback = await baseFontNames(
+      await generateCertificatesPdf([participant], testSession, { printTotalInHeader: true }),
+    );
+    expect(fallback.some((n) => n.includes('LiberationSerif'))).toBe(true);
   });
 
   it('renders certificates with and without template and survives JSON backup round-trip', async () => {

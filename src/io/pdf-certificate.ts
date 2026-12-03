@@ -22,7 +22,10 @@ const CONTENT_WIDTH = A4_WIDTH - MARGIN_LEFT - MARGIN_RIGHT;
 export interface CertificateRenderOptions {
   printTotalInHeader: boolean;
   fonts?: PdfFontBundle;
-  /** Podkladová šablona (např. s podpisem a razítkem) nahraná uživatelem; kreslí se pod text osvědčení. */
+  /**
+   * Úplný prázdný formulář osvědčení (včetně podpisu a razítka) nahraný uživatelem.
+   * Pokud je zadán, aplikace jen doplní hodnoty do jeho polí; bez šablony kreslí celou stránku sama.
+   */
   template?: CertificateTemplateAsset | null;
 }
 
@@ -382,6 +385,142 @@ function drawCertificatePage(
 }
 
 /**
+ * Souřadnice polí šablony osvědčení (PDF body, y odshora). Odpovídají prázdnému formuláři
+ * vytvořenému z původního DOCX (Liberation Sans, A4 na výšku).
+ */
+const TEMPLATE_LAYOUT = {
+  valueColumn: { left: 252.7, right: 531.5 },
+  valueFontSize: 12,
+  rowBaselines: {
+    rank: 389.9,
+    titleAndLastName: 411.9,
+    firstName: 432.5,
+    birthDate: 453.0,
+    serviceId: 473.6,
+    group: 494.1,
+    validity: 514.7,
+  },
+  verdict: { left: 85.2, right: 533.75, firstBaseline: 582.5, lineHeight: 13.3, fontSize: 11.5, coverTop: 570, coverBottom: 601 },
+  placeDate: { right: 538.7, baseline: 148.9, fontSize: 11.5, coverLeft: 424, coverRight: 546, coverTop: 136, coverBottom: 153 },
+  testDate: { centerX: 178.9, baseline: 711.3, fontSize: 11.5 },
+  total: { right: 533, baseline: 44, fontSize: 10 },
+} as const;
+
+const TEMPLATE_DEFAULT_PLACE = 'Hradci Králové';
+
+const VERDICT_SENTENCE =
+  'požadavky na tělesnou zdatnost podle § 15 odst. 4, resp. § 79 odst. 4 zákona č. 361/2003 Sb., o služebním poměru příslušníků bezpečnostních sborů.';
+
+function drawTemplateValues(
+  page: PDFPage,
+  participant: Participant,
+  session: TestSession,
+  evaluation: EvaluationResult,
+  regularFont: PDFFont,
+  boldFont: PDFFont,
+  printTotalInHeader: boolean,
+): void {
+  const L = TEMPLATE_LAYOUT;
+  const black = rgb(0.06, 0.06, 0.06);
+  const white = rgb(1, 1, 1);
+  const yTop = (fromTop: number) => A4_HEIGHT - fromTop;
+  const cover = (left: number, right: number, top: number, bottom: number) =>
+    page.drawRectangle({
+      x: left,
+      y: yTop(bottom),
+      width: right - left,
+      height: bottom - top,
+      color: white,
+      borderWidth: 0,
+    });
+
+  if (printTotalInHeader) {
+    const totalText = String(evaluation.totalPoints);
+    const w = regularFont.widthOfTextAtSize(totalText, L.total.fontSize);
+    page.drawText(totalText, {
+      x: L.total.right - w,
+      y: yTop(L.total.baseline),
+      size: L.total.fontSize,
+      font: regularFont,
+      color: rgb(0.58, 0.58, 0.58),
+    });
+  }
+
+  // Řádek „V … dne“ je v šabloně zarovnaný až k pravému okraji, takže se pro datum nedá doplnit;
+  // překryjeme jej a vykreslíme celý zarovnaný doprava včetně data.
+  const place = session.location.trim() || TEMPLATE_DEFAULT_PLACE;
+  const placeDateText = `V ${place} dne ${formatCzechDate(session.testDate)}`;
+  cover(L.placeDate.coverLeft, L.placeDate.coverRight, L.placeDate.coverTop, L.placeDate.coverBottom);
+  const placeDateW = regularFont.widthOfTextAtSize(placeDateText, L.placeDate.fontSize);
+  page.drawText(placeDateText, {
+    x: L.placeDate.right - placeDateW,
+    y: yTop(L.placeDate.baseline),
+    size: L.placeDate.fontSize,
+    font: regularFont,
+    color: black,
+  });
+
+  const columnWidth = L.valueColumn.right - L.valueColumn.left;
+  const drawValue = (value: string, baseline: number, font: PDFFont) => {
+    if (!value) return;
+    let size: number = L.valueFontSize;
+    let width = font.widthOfTextAtSize(value, size);
+    const maxWidth = columnWidth - 8;
+    if (width > maxWidth) {
+      size = Math.max(8, (size * maxWidth) / width);
+      width = font.widthOfTextAtSize(value, size);
+    }
+    page.drawText(value, {
+      x: L.valueColumn.left + (columnWidth - width) / 2,
+      y: yTop(baseline),
+      size,
+      font,
+      color: black,
+    });
+  };
+
+  const rows = L.rowBaselines;
+  drawValue(participant.rank.trim(), rows.rank, regularFont);
+  drawValue(formatTitleAndLastName(participant.titleBefore, participant.lastName), rows.titleAndLastName, regularFont);
+  drawValue(participant.firstName.trim(), rows.firstName, regularFont);
+  drawValue(participant.birthDateRaw.trim(), rows.birthDate, regularFont);
+  drawValue(participant.serviceId.trim(), rows.serviceId, regularFont);
+  drawValue(evaluation.certificateGroup, rows.group, boldFont);
+  drawValue(evaluation.validityDateFormatted, rows.validity, regularFont);
+
+  // Věta začíná v šabloně jen mezerou; slovo Splnil/Nesplnil se do původního řádku nevejde,
+  // proto větu překryjeme a stejný text vykreslíme znovu s předřazeným slovem.
+  const verdictWord =
+    evaluation.certificateVerdict ?? (participant.gender === 'F' ? 'Nesplnila' : 'Nesplnil');
+  cover(L.verdict.left - 2, L.verdict.right + 4, L.verdict.coverTop, L.verdict.coverBottom);
+  const tokens: WordToken[] = [verdictWord, ...VERDICT_SENTENCE.split(/\s+/)].map((text) => ({
+    text,
+    bold: true,
+  }));
+  const lines = wrapStyledParagraph(tokens, boldFont, boldFont, L.verdict.fontSize, L.verdict.right - L.verdict.left);
+  drawStyledLines(
+    page,
+    lines,
+    L.verdict.left,
+    yTop(L.verdict.firstBaseline),
+    L.verdict.lineHeight,
+    boldFont,
+    boldFont,
+    L.verdict.fontSize,
+  );
+
+  const testDateText = formatCzechDate(session.testDate);
+  const testDateW = regularFont.widthOfTextAtSize(testDateText, L.testDate.fontSize);
+  page.drawText(testDateText, {
+    x: L.testDate.centerX - testDateW / 2,
+    y: yTop(L.testDate.baseline),
+    size: L.testDate.fontSize,
+    font: regularFont,
+    color: black,
+  });
+}
+
+/**
  * Generates an A4 Portrait PDF containing one certificate page per participant.
  * Fonts are embedded once and shared across all pages.
  */
@@ -394,8 +533,13 @@ export async function generateCertificatesPdf(
   const pdfDoc = await PDFDocument.create();
   pdfDoc.registerFontkit(fontkit);
 
-  const regularFont = await pdfDoc.embedFont(fonts.serifRegular, { subset: true });
-  const boldFont = await pdfDoc.embedFont(fonts.serifBold, { subset: true });
+  const templateMode = Boolean(options.template);
+  const regularFont = await pdfDoc.embedFont(templateMode ? fonts.sansRegular : fonts.serifRegular, {
+    subset: true,
+  });
+  const boldFont = await pdfDoc.embedFont(templateMode ? fonts.sansBold : fonts.serifBold, {
+    subset: true,
+  });
 
   pdfDoc.setTitle(`Osvědčení o fyzické způsobilosti – ${session.title}`);
   pdfDoc.setCreator('Fyzotesty PČR Offline PWA');
@@ -406,15 +550,8 @@ export async function generateCertificatesPdf(
     const page = pdfDoc.addPage([A4_WIDTH, A4_HEIGHT]);
     templateLayer?.(page);
     const evaluation = evaluateParticipant(participant, session);
-    drawCertificatePage(
-      page,
-      participant,
-      session,
-      evaluation,
-      regularFont,
-      boldFont,
-      options.printTotalInHeader,
-    );
+    const draw = templateLayer ? drawTemplateValues : drawCertificatePage;
+    draw(page, participant, session, evaluation, regularFont, boldFont, options.printTotalInHeader);
   }
 
   return pdfDoc.save();
