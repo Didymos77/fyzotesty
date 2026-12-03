@@ -95,6 +95,8 @@ Aplikace používá relativní `base: './'`, takže funguje na podadrese `/fyzot
 4. Jakmile běžec **vstoupí do posledního kola**, zobrazí se výrazné červené upozornění **POSLEDNÍ KOLO** s číslem a jménem, zazní dvojité pípnutí a karta zůstane červeně zvýrazněná se štítkem „Poslední kolo“.
 5. Klepnutí na číslo běžce v posledním kole je **cíl**: jeho čas se **automaticky zapíše ze společných stopek** (stejně jako dříve) a karta zezelená s časem a body. Zápis lze tlačítkem **Zrušit** vrátit; běžec se pak vrátí do posledního kola.
 6. Klepání na čísla funguje až po spuštění stopek. Tlačítko **Reset** vynuluje stopky i počítadla kol (již uložené časy zůstanou).
+7. **Rozběhy a filtry (pro větší skupiny):** nad kartami je lišta **Všichni / Rozběh 1 / Rozběh 2 …** (tlačítka **+** / **−** přidají nebo odeberou poslední rozběh; u každého je vidět počet v cíli/celkem). Vyberte rozběh, zapněte **Přiřadit běžce** a klepáním na karty běžce do rozběhu zařaďte či vyřaďte (kdykoli, i za běhu; časy se v tomto režimu nezapisují). Potom se po výběru rozběhu zobrazí jen jeho karty. Přiřazení se pamatuje v zařízení.
+8. Filtr **jen bez času** skryje běžce s již uloženým časem (lze kombinovat s rozběhem). Hotoví zůstávají zelení, nedokončení jantaroví. Pro další rozběh stačí **Reset** (uložené časy zůstanou), vybrat další rozběh a znovu **START**.
 
 ### Krok 4 – Výsledky & Export
 - Přehled bodů, splnění minima v jednotlivých disciplínách (červené zvýraznění pod 4 b.), splnění na výjimku **2C** (modrý štítek) a platnosti osvědčení (`+18 měsíců` jen při splnění; při nesplnění zůstává prázdná).
