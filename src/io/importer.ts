@@ -135,10 +135,7 @@ function parseGenderValue(raw: unknown): Gender | null {
 function formatBirthDateCell(raw: unknown): string {
   if (raw === null || raw === undefined || raw === '') return '';
   if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
-    const d = raw.getUTCDate();
-    const m = raw.getUTCMonth() + 1;
-    const y = raw.getUTCFullYear();
-    return `${d}.${m}.${y}`;
+    return `${raw.getDate()}.${raw.getMonth() + 1}.${raw.getFullYear()}`;
   }
   if (typeof raw === 'number' && raw > 1000 && raw < 80000) {
     // Excel serial date
@@ -153,9 +150,9 @@ function formatBirthDateCell(raw: unknown): string {
 function parseTestDateIso(raw: unknown): string | null {
   if (raw === null || raw === undefined || raw === '') return null;
   if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
-    const y = raw.getUTCFullYear();
-    const m = String(raw.getUTCMonth() + 1).padStart(2, '0');
-    const d = String(raw.getUTCDate()).padStart(2, '0');
+    const y = String(raw.getFullYear()).padStart(4, '0');
+    const m = String(raw.getMonth() + 1).padStart(2, '0');
+    const d = String(raw.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
   }
   if (typeof raw === 'number' && raw > 20000 && raw < 90000) {
@@ -474,7 +471,8 @@ export function parseFileBuffer(
     return parseRawMatrix(matrix, defaultGroup, includePerformances, encoding);
   }
 
-  const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
+  // Dates stay Excel serial numbers (timezone independent) and are decoded via SSF.parse_date_code.
+  const workbook = XLSX.read(buffer, { type: 'array' });
   const sheetName = workbook.SheetNames[0];
   const sheet = workbook.Sheets[sheetName];
   const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {

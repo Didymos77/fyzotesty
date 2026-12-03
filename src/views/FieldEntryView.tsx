@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ChevronLeft,
@@ -60,6 +60,36 @@ export function FieldEntryView({
   const [search, setSearch] = useState('');
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [stopwatchOpen, setStopwatchOpen] = useState(false);
+  const [stopwatchRunning, setStopwatchRunning] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [availableHeight, setAvailableHeight] = useState<number | null>(null);
+
+  // 100vh on iPad Safari includes the area under the browser chrome / home indicator, which pushed
+  // the confirm button off-screen. Size the view to the real visual viewport instead.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = rootRef.current;
+      if (!el) return;
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      const docTop = el.getBoundingClientRect().top + window.scrollY;
+      setAvailableHeight(Math.max(420, Math.floor(viewportHeight - docTop)));
+    };
+    measure();
+    const vv = window.visualViewport;
+    window.addEventListener('resize', measure);
+    window.addEventListener('orientationchange', measure);
+    vv?.addEventListener('resize', measure);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro && rootRef.current?.parentElement?.previousElementSibling) {
+      ro.observe(rootRef.current.parentElement.previousElementSibling);
+    }
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('orientationchange', measure);
+      vv?.removeEventListener('resize', measure);
+      ro?.disconnect();
+    };
+  }, []);
 
   // Pick a valid active participant whenever discipline or list changes
   useEffect(() => {
@@ -223,7 +253,11 @@ export function FieldEntryView({
     disciplineStats[activeDiscipline].done === disciplineStats[activeDiscipline].total;
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-128px)] max-w-[1440px] flex-col gap-3 p-3 sm:p-4">
+    <div
+      ref={rootRef}
+      style={availableHeight ? { height: availableHeight } : undefined}
+      className="mx-auto box-border flex h-[calc(100dvh-8rem)] max-w-[1440px] flex-col gap-2 overflow-hidden px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pt-4"
+    >
       {/* Top 4 Discipline Switcher Tabs */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 shrink-0">
         {ACTIVE_DISCIPLINES.map((discId, idx) => {
@@ -236,7 +270,7 @@ export function FieldEntryView({
               key={discId}
               type="button"
               onClick={() => void onChangeDiscipline(discId)}
-              className={`flex min-h-[54px] items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 text-left transition active:scale-[0.98] ${
+              className={`flex min-h-[54px] items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 [@media(max-height:760px)]:min-h-[44px] [@media(max-height:760px)]:py-1 text-left transition active:scale-[0.98] ${
                 active
                   ? 'border-[#0f294a] bg-[#0f294a] text-white shadow-md'
                   : complete
@@ -267,15 +301,29 @@ export function FieldEntryView({
         })}
       </div>
 
+      {stopwatchRunning && !stopwatchOpen && (
+        <button
+          type="button"
+          onClick={() => setStopwatchOpen(true)}
+          className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-900 active:scale-[0.99]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Timer className="h-4 w-4" />
+            Hromadné stopky 1000 m běží na pozadí (čas se neztrácí)
+          </span>
+          <span className="rounded-lg bg-indigo-700 px-3 py-1 text-xs text-white">Otevřít</span>
+        </button>
+      )}
+
       {orderedParticipants.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-600">
           V termínu nejsou žádní přítomní účastníci. Přidejte je v kroku 1 nebo zkontrolujte prezenci v kroku 2.
         </div>
       ) : (
-        /* iPad Split View: Left Queue (~38%) + Right Active Participant & Keypad (~62%) */
-        <div className="grid flex-1 min-h-0 grid-cols-1 gap-3 lg:grid-cols-12">
+        /* iPad Split View (portrait and landscape): Left Queue (~40%) + Right Active Participant & Keypad */
+        <div className="grid flex-1 min-h-0 grid-cols-1 grid-rows-[minmax(120px,28%)_minmax(0,1fr)] gap-3 md:grid-cols-12 md:grid-rows-1">
           {/* LEFT QUEUE */}
-          <div className="flex min-h-[260px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs lg:col-span-5">
+          <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs md:col-span-5">
             <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 p-2.5">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -376,19 +424,19 @@ export function FieldEntryView({
           </div>
 
           {/* RIGHT ACTIVE PARTICIPANT & KEYPAD */}
-          <div className="flex flex-col gap-3 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs lg:col-span-7">
+          <div className="@container flex min-h-0 flex-col gap-2 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4 md:col-span-7">
             {activeParticipant && activeEval && (
               <>
                 {/* Active participant header */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-14 min-w-[56px] shrink-0 items-center justify-center rounded-2xl bg-[#0f294a] px-2.5 text-2xl font-black text-amber-300 tabular-nums shadow-xs">
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 pb-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <div className="flex h-12 min-w-[52px] shrink-0 sm:h-14 sm:min-w-[56px] items-center justify-center rounded-2xl bg-[#0f294a] px-2.5 text-2xl font-black text-amber-300 tabular-nums shadow-xs">
                       {activeParticipant.startNumber !== null
                         ? `#${activeParticipant.startNumber}`
                         : activeParticipant.order}
                     </div>
                     <div className="min-w-0">
-                      <h2 className="truncate text-xl sm:text-2xl font-black text-slate-900">
+                      <h2 className="truncate text-lg sm:text-2xl font-black text-slate-900">
                         {formatTitleAndLastName(
                           activeParticipant.titleBefore,
                           activeParticipant.lastName,
@@ -441,7 +489,7 @@ export function FieldEntryView({
 
                 {/* All done banner for current discipline */}
                 {allDoneInCurrent && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900">
+                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm text-emerald-900">
                     <span className="font-bold">
                       Disciplína „{SCORING_CONFIG.disciplines[activeDiscipline].shortLabel}“ je kompletně zadána!
                     </span>
@@ -469,17 +517,19 @@ export function FieldEntryView({
 
                 {/* Keypad or Skip Notice (when Group 3/4 is selected during Push-ups) */}
                 {activeRequiresDiscipline ? (
-                  <NumericKeypad
-                    disciplineId={activeDiscipline}
-                    participant={activeParticipant}
-                    group={activeParticipant.group}
-                    onSaveValue={(val) => void handleSaveNumeric(val)}
-                    onSaveDnsDnf={() => void handleSaveDnsDnf()}
-                    onClearPerformance={() => void handleClear()}
-                    onOpenGroupStopwatch={
-                      activeDiscipline === 'test_5' ? () => setStopwatchOpen(true) : undefined
-                    }
-                  />
+                  <div className="min-h-0 flex-1">
+                    <NumericKeypad
+                      disciplineId={activeDiscipline}
+                      participant={activeParticipant}
+                      group={activeParticipant.group}
+                      onSaveValue={(val) => void handleSaveNumeric(val)}
+                      onSaveDnsDnf={() => void handleSaveDnsDnf()}
+                      onClearPerformance={() => void handleClear()}
+                      onOpenGroupStopwatch={
+                        activeDiscipline === 'test_5' ? () => setStopwatchOpen(true) : undefined
+                      }
+                    />
+                  </div>
                 ) : (
                   <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 p-8 text-center">
                     <SkipForward className="mb-3 h-10 w-10 text-slate-400" />
@@ -509,6 +559,8 @@ export function FieldEntryView({
       {/* Group Stopwatch Modal for 1000m Run */}
       <GroupStopwatchModal
         open={stopwatchOpen}
+        sessionId={session.id}
+        onRunningChange={setStopwatchRunning}
         participants={orderedParticipants}
         onClose={() => setStopwatchOpen(false)}
         onRecordFinish={async (participantId, totalSec) => {
@@ -519,17 +571,6 @@ export function FieldEntryView({
         }}
       />
 
-      {/* Quick floating button when on test_5 on smaller screens */}
-      {activeDiscipline === 'test_5' && !stopwatchOpen && orderedParticipants.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setStopwatchOpen(true)}
-          className="fixed bottom-5 right-5 z-20 inline-flex h-12 items-center gap-2 rounded-full bg-indigo-700 px-4 text-sm font-bold text-white shadow-lg hover:bg-indigo-800 lg:hidden"
-        >
-          <Timer className="h-4 w-4" />
-          Stopky 1000 m
-        </button>
-      )}
     </div>
   );
 }

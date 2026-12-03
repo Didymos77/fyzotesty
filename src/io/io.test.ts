@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { unzipSync } from 'fflate';
+import * as XLSX from 'xlsx';
 import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Participant, TestSession } from '../types/models';
 import {
   generateCompleteSessionZip,
@@ -64,6 +65,52 @@ describe('Importer with HR templates (fictional sample data only)', () => {
     expect(emptyXlsx.byteLength).toBeGreaterThan(1000);
     expect(new TextDecoder('utf-8').decode(emptyCsv)).toContain('datum narození');
   });
+});
+
+describe('Importer Excel native date cells (timezone safe)', () => {
+  const excelSerial = (y: number, m: number, d: number) =>
+    Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86_400_000);
+
+  const buildXlsx = (rows: unknown[][]): ArrayBuffer => {
+    const ws: XLSX.WorkSheet = {};
+    rows.forEach((row, r) => {
+      row.forEach((value, c) => {
+        const ref = XLSX.utils.encode_cell({ r, c });
+        if (typeof value === 'number') {
+          ws[ref] = { t: 'n', v: value, z: 'dd.mm.yyyy' };
+        } else {
+          ws[ref] = { t: 's', v: String(value) };
+        }
+      });
+    });
+    ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: rows[0].length - 1 } });
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'List1');
+    const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+    return out;
+  };
+
+  const originalTz = process.env.TZ;
+  afterEach(() => {
+    if (originalTz === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTz;
+  });
+
+  for (const tz of ['Europe/Prague', 'UTC', 'America/New_York']) {
+    it(`keeps native Excel birth and test dates unchanged in ${tz}`, () => {
+      process.env.TZ = tz;
+      const buffer = buildXlsx([
+        ['příjmení', 'jméno', 'datum narození', 'skupina', 'dat_test'],
+        ['Testová', 'Eva', excelSerial(2000, 1, 15), '2', excelSerial(2026, 12, 1)],
+        ['Vzorový', 'Jan', excelSerial(1965, 7, 1), '3', excelSerial(2026, 12, 1)],
+      ]);
+      const parsed = parseFileBuffer(buffer, 'datumy.xlsx');
+      expect(parsed.rows).toHaveLength(2);
+      expect(parsed.rows[0].birthDateRaw).toBe('15.1.2000');
+      expect(parsed.rows[1].birthDateRaw).toBe('1.7.1965');
+      expect(parsed.detectedTestDateIso).toBe('2026-12-01');
+    });
+  }
 });
 
 describe('Offline PDF, XLSX, CSV, and ZIP generation with full Czech diacritics', () => {

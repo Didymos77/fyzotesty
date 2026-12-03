@@ -28,6 +28,7 @@ import {
 } from '../engine/laps';
 import {
   addHeat,
+  assignBibRange,
   DEFAULT_HEAT_COUNT,
   filterRunners,
   heatProgress,
@@ -39,24 +40,34 @@ import {
   type HeatState,
   type HeatView,
 } from '../engine/heats';
+import {
+  EMPTY_STOPWATCH,
+  heatsStorageKey,
+  isStopwatchRunning,
+  loadStopwatchSnapshot,
+  pauseStopwatch,
+  saveStopwatchSnapshot,
+  startStopwatch,
+  stopwatchElapsedMs,
+  type StopwatchSnapshot,
+} from '../engine/stopwatch';
 import type { Participant } from '../types/models';
 import { playBeep } from '../utils/audio';
 
 const LAP_COUNT_STORAGE_KEY = 'fyzotesty.stopwatch.lapCount';
-const HEATS_STORAGE_KEY = 'fyzotesty.stopwatch.heats';
 
-function loadHeatState(): HeatState {
+function loadHeatState(sessionId: string): HeatState {
   try {
-    const raw = window.localStorage.getItem(HEATS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(heatsStorageKey(sessionId));
     return sanitizeHeatState(raw ? JSON.parse(raw) : null);
   } catch {
     return { heatCount: DEFAULT_HEAT_COUNT, assignments: {} };
   }
 }
 
-function saveHeatState(state: HeatState) {
+function saveHeatState(sessionId: string, state: HeatState) {
   try {
-    window.localStorage.setItem(HEATS_STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(heatsStorageKey(sessionId), JSON.stringify(state));
   } catch {
     // Storage may be unavailable; heats then only last for this session.
   }
@@ -73,6 +84,8 @@ function loadLapCount(): number {
 
 interface GroupStopwatchModalProps {
   open: boolean;
+  sessionId: string;
+  onRunningChange?: (running: boolean) => void;
   participants: Participant[];
   onClose: () => void;
   onRecordFinish: (participantId: string, totalSec: number) => Promise<void>;
@@ -81,23 +94,32 @@ interface GroupStopwatchModalProps {
 
 export function GroupStopwatchModal({
   open,
+  sessionId,
+  onRunningChange,
   participants,
   onClose,
   onRecordFinish,
   onClearFinish,
 }: GroupStopwatchModalProps) {
-  const [running, setRunning] = useState(false);
-  const [elapsedMs, setElapsedMs] = useState(0);
-  const startAnchorRef = useRef<number | null>(null);
+  const [snapshot, setSnapshot] = useState<StopwatchSnapshot>(() =>
+    loadStopwatchSnapshot(sessionId, Date.now()),
+  );
+  const running = isStopwatchRunning(snapshot);
+  const laps = snapshot.laps;
+  const [elapsedMs, setElapsedMs] = useState(() => stopwatchElapsedMs(snapshot, Date.now()));
+  const snapshotRef = useRef(snapshot);
+  snapshotRef.current = snapshot;
   const rafRef = useRef<number | null>(null);
   const [lapCount, setLapCount] = useState<number>(loadLapCount);
-  const [laps, setLaps] = useState<Record<string, LapState>>({});
   const [finalLapAlert, setFinalLapAlert] = useState<string | null>(null);
   const alertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [heatState, setHeatState] = useState<HeatState>(loadHeatState);
+  const [heatState, setHeatState] = useState<HeatState>(() => loadHeatState(sessionId));
   const [heatView, setHeatView] = useState<HeatView>('all');
   const [onlyWithoutTime, setOnlyWithoutTime] = useState(false);
   const [assignMode, setAssignMode] = useState(false);
+  const [rangeFrom, setRangeFrom] = useState('');
+  const [rangeTo, setRangeTo] = useState('');
+  const [rangeMessage, setRangeMessage] = useState<string | null>(null);
 
   const runners = useMemo(
     () => participants.map((p) => ({ id: p.id, hasTime: p.performances.test_5 !== undefined })),
@@ -113,22 +135,33 @@ export function GroupStopwatchModal({
   );
 
   useEffect(() => {
-    if (!running) {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      return;
-    }
-    startAnchorRef.current = performance.now() - elapsedMs;
+    saveStopwatchSnapshot(sessionId, snapshot);
+  }, [sessionId, snapshot]);
+
+  useEffect(() => {
+    onRunningChange?.(running);
+  }, [running, onRunningChange]);
+
+  useEffect(() => {
+    if (!open) return;
+    const sync = () => setElapsedMs(stopwatchElapsedMs(snapshotRef.current, Date.now()));
+    sync();
+    if (!running) return;
     const tick = () => {
-      if (startAnchorRef.current !== null) {
-        setElapsedMs(performance.now() - startAnchorRef.current);
-      }
+      sync();
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
+    document.addEventListener('visibilitychange', sync);
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      document.removeEventListener('visibilitychange', sync);
     };
-  }, [running]);
+  }, [open, running]);
+
+  const setLaps = (updater: (prev: Record<string, LapState>) => Record<string, LapState>) => {
+    setSnapshot((prev) => ({ ...prev, laps: updater(prev.laps) }));
+  };
 
   useEffect(() => {
     return () => {
@@ -144,7 +177,7 @@ export function GroupStopwatchModal({
 
   const updateHeatState = (next: HeatState) => {
     setHeatState(next);
-    saveHeatState(next);
+    saveHeatState(sessionId, next);
   };
 
   const handleAddHeat = () => updateHeatState(addHeat(heatState));
@@ -164,7 +197,31 @@ export function GroupStopwatchModal({
 
   const handleSelectView = (view: HeatView) => {
     setHeatView(view);
+    setRangeMessage(null);
     if (view === 'all') setAssignMode(false);
+  };
+
+  const handleAssignRange = () => {
+    if (typeof heatView !== 'number') return;
+    const from = Number.parseInt(rangeFrom, 10);
+    const to = Number.parseInt(rangeTo.trim() === '' ? rangeFrom : rangeTo, 10);
+    if (!Number.isFinite(from) || !Number.isFinite(to)) {
+      setRangeMessage('Zadejte číslo „od“ (a případně „do“).');
+      return;
+    }
+    const result = assignBibRange(
+      assignments,
+      participants.map((p) => ({ id: p.id, bib: p.startNumber ?? p.order })),
+      from,
+      to,
+      heatView,
+    );
+    if (result.count === 0) {
+      setRangeMessage('V tomto rozsahu není žádný běžec.');
+      return;
+    }
+    updateHeatState({ ...heatState, assignments: result.assignments });
+    setRangeMessage(`Do Rozběhu ${heatView} zařazeno ${result.count} běžců.`);
   };
 
   const listRunners = assignMode ? participants : participants.filter((p) => visibleIds.has(p.id));
@@ -172,16 +229,17 @@ export function GroupStopwatchModal({
 
   const handleToggleRun = () => {
     playBeep(running ? 620 : 980, 140, 0.25);
-    setRunning((r) => !r);
+    setSnapshot((prev) =>
+      isStopwatchRunning(prev) ? pauseStopwatch(prev, Date.now()) : startStopwatch(prev, Date.now()),
+    );
   };
 
   const handleReset = () => {
     if (elapsedMs > 0 && !window.confirm('Vynulovat stopky? (Již uložené časy běžců zůstanou zachovány.)')) {
       return;
     }
-    setRunning(false);
+    setSnapshot(EMPTY_STOPWATCH);
     setElapsedMs(0);
-    setLaps({});
     setFinalLapAlert(null);
   };
 
@@ -222,8 +280,9 @@ export function GroupStopwatchModal({
       return;
     }
     if (p.performances.test_5 !== undefined) return;
-    if (elapsedMs <= 0) return;
-    const result = registerLapTap(laps[p.id], lapCount, elapsedMs);
+    const tapElapsedMs = stopwatchElapsedMs(snapshotRef.current, Date.now());
+    if (tapElapsedMs <= 0) return;
+    const result = registerLapTap(laps[p.id], lapCount, tapElapsedMs);
     if (result.kind === 'ignored') return;
     setLaps((prev) => ({ ...prev, [p.id]: result.state }));
     if (result.kind === 'lap') {
@@ -232,7 +291,7 @@ export function GroupStopwatchModal({
       showFinalLapAlert(p);
     } else {
       playBeep(1100, 80, 0.2);
-      await onRecordFinish(p.id, Math.max(1, totalSec));
+      await onRecordFinish(p.id, Math.max(1, Math.floor(tapElapsedMs / 1000)));
     }
   };
 
@@ -246,7 +305,7 @@ export function GroupStopwatchModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-900 text-white safe-top safe-bottom">
+    <div className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col bg-slate-900 text-white safe-top safe-bottom">
       {/* Top stopwatch header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-950 px-4 py-3">
         <div className="flex items-center gap-2.5">
@@ -260,14 +319,11 @@ export function GroupStopwatchModal({
         </div>
         <button
           type="button"
-          onClick={() => {
-            setRunning(false);
-            onClose();
-          }}
+          onClick={onClose}
           className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-slate-800 px-4 text-sm font-semibold hover:bg-slate-700"
         >
           <X className="h-4 w-4" />
-          Zavřít stopky
+          {running ? 'Skrýt (stopky běží dál)' : 'Zavřít stopky'}
         </button>
       </div>
 
@@ -427,14 +483,55 @@ export function GroupStopwatchModal({
             }`}
           >
             <UserPlus className="h-4 w-4" />
-            {assignMode ? 'Hotovo' : 'Přiřadit běžce'}
+            {assignMode ? 'Hotovo' : heatView === 'all' ? 'Přiřadit běžce (vyberte rozběh)' : `Přiřadit běžce do R${heatView}`}
           </button>
         </div>
       </div>
 
       {assignMode && typeof heatView === 'number' && (
-        <div className="bg-violet-900/70 px-4 py-2 text-center text-sm font-semibold text-violet-100">
-          Klepnutím na kartu zařadíte / vyřadíte běžce z Rozběhu {heatView} ({viewProgress.total} zařazeno). Časy se v tomto režimu nezapisují.
+        <div className="space-y-2 bg-violet-900/70 px-4 py-2.5 text-sm font-semibold text-violet-100">
+          <p className="text-center">
+            Klepnutím na kartu zařadíte / vyřadíte běžce z Rozběhu {heatView} ({viewProgress.total} zařazeno). Časy se v tomto režimu nezapisují. Až budete hotovi, klepněte na „Hotovo“.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span>Rychle podle čísel:</span>
+            <label className="flex items-center gap-1.5">
+              od
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                value={rangeFrom}
+                onChange={(e) => setRangeFrom(e.target.value)}
+                className="h-11 w-20 rounded-lg border border-violet-300 bg-white px-2 text-center text-base font-bold text-slate-900"
+              />
+            </label>
+            <label className="flex items-center gap-1.5">
+              do
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                value={rangeTo}
+                onChange={(e) => setRangeTo(e.target.value)}
+                className="h-11 w-20 rounded-lg border border-violet-300 bg-white px-2 text-center text-base font-bold text-slate-900"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={handleAssignRange}
+              className="h-11 rounded-lg bg-violet-500 px-4 text-sm font-bold text-white hover:bg-violet-400 active:scale-95"
+            >
+              Zařadit čísla do Rozběhu {heatView}
+            </button>
+            {rangeMessage && <span className="text-violet-200">{rangeMessage}</span>}
+          </div>
+        </div>
+      )}
+
+      {!assignMode && heatView === 'all' && Object.keys(assignments).length === 0 && (
+        <div className="bg-slate-800/60 px-4 py-1.5 text-center text-xs text-slate-300">
+          Víc skupin po sobě? Vyberte „Rozběh 1“ → „Přiřadit běžce“ a zařaďte např. čísla 1–10; pak totéž pro Rozběh 2 (11–20).
         </div>
       )}
 
@@ -457,7 +554,19 @@ export function GroupStopwatchModal({
             <p className="col-span-full py-10 text-center text-base font-semibold text-slate-400">
               {onlyWithoutTime
                 ? 'Všichni běžci v tomto výběru už mají čas.'
-                : 'V tomto rozběhu zatím nejsou žádní běžci. Použijte „Přiřadit běžce“.'}
+                : 'V tomto rozběhu zatím nejsou žádní běžci.'}
+              {!onlyWithoutTime && !assignMode && typeof heatView === 'number' && (
+                <span className="mt-3 block">
+                  <button
+                    type="button"
+                    onClick={() => setAssignMode(true)}
+                    className="inline-flex h-12 items-center gap-2 rounded-xl bg-violet-500 px-5 text-sm font-bold text-white hover:bg-violet-400 active:scale-95"
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    Přiřadit běžce do Rozběhu {heatView}
+                  </button>
+                </span>
+              )}
             </p>
           )}
           {listRunners.map((p) => {

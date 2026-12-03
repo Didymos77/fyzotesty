@@ -4,12 +4,12 @@ import {
   ClipboardCheck,
   FileSpreadsheet,
   HelpCircle,
-  RefreshCw,
   Settings,
   Timer,
   Users,
   WifiOff,
 } from 'lucide-react';
+import { PwaUpdateButton } from './PwaUpdateButton';
 import type { PwaState } from '../hooks/usePwa';
 import type { TestSession } from '../types/models';
 import { formatCzechDate } from '../utils/format';
@@ -120,16 +120,7 @@ export function TopBar({
             </span>
           </span>
 
-          {pwa.needRefresh && (
-            <button
-              type="button"
-              onClick={pwa.applyUpdate}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-amber-400 px-3 text-xs font-bold text-slate-900 hover:bg-amber-300"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Aktualizovat
-            </button>
-          )}
+          <PwaUpdateButton pwa={pwa} />
 
           <button
             type="button"

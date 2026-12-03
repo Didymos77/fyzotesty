@@ -47,6 +47,8 @@ function getInitialBuffer(disciplineId: DisciplineId, participant: Participant):
   return '';
 }
 
+const CMT_TOTAL_SECONDS = 120;
+
 export function NumericKeypad({
   disciplineId,
   participant,
@@ -57,47 +59,56 @@ export function NumericKeypad({
   onOpenGroupStopwatch,
 }: NumericKeypadProps) {
   const [buffer, setBuffer] = useState(() => getInitialBuffer(disciplineId, participant));
-  const [cmtSecondsLeft, setCmtSecondsLeft] = useState(120);
+  const [cmtSecondsLeft, setCmtSecondsLeft] = useState(CMT_TOTAL_SECONDS);
   const [cmtRunning, setCmtRunning] = useState(false);
-  const cmtIntervalRef = useRef<number | null>(null);
+  const cmtEndAtRef = useRef(0);
+  const cmtLastShownRef = useRef(CMT_TOTAL_SECONDS);
+  const cmtRemainingMsRef = useRef(CMT_TOTAL_SECONDS * 1000);
 
   // Sync buffer whenever active participant or discipline changes
   useEffect(() => {
     setBuffer(getInitialBuffer(disciplineId, participant));
   }, [participant.id, disciplineId, participant.updatedAt]);
 
-  // CMT 2-minute countdown timer
+  // CMT 2-minute countdown driven by the wall clock (Date.now), so a sleeping iPad cannot slow it down.
   useEffect(() => {
-    if (!cmtRunning) {
-      if (cmtIntervalRef.current) {
-        window.clearInterval(cmtIntervalRef.current);
-        cmtIntervalRef.current = null;
-      }
-      return;
-    }
-    cmtIntervalRef.current = window.setInterval(() => {
-      setCmtSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setCmtRunning(false);
-          playTimerFinishChime();
-          return 0;
-        }
-        if (isCountdownMilestone(prev - 1)) {
-          playCountdownMilestone();
-        } else if (prev === 11 || prev === 4 || prev === 3 || prev === 2) {
-          playBeep(700, 90, 0.2);
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    if (!cmtRunning) return;
+    cmtEndAtRef.current = Date.now() + cmtRemainingMsRef.current;
+    cmtLastShownRef.current = Math.ceil(cmtRemainingMsRef.current / 1000);
 
-    return () => {
-      if (cmtIntervalRef.current) {
-        window.clearInterval(cmtIntervalRef.current);
-        cmtIntervalRef.current = null;
+    const tick = () => {
+      const remainingMs = Math.max(0, cmtEndAtRef.current - Date.now());
+      cmtRemainingMsRef.current = remainingMs;
+      const remaining = Math.ceil(remainingMs / 1000);
+      if (remaining === cmtLastShownRef.current) return;
+      cmtLastShownRef.current = remaining;
+      setCmtSecondsLeft(remaining);
+      if (remaining <= 0) {
+        cmtRemainingMsRef.current = 0;
+        setCmtRunning(false);
+        playTimerFinishChime();
+      } else if (isCountdownMilestone(remaining)) {
+        playCountdownMilestone();
+      } else if (remaining === 10 || remaining === 3 || remaining === 2 || remaining === 1) {
+        playBeep(700, 90, 0.2);
       }
     };
+
+    const id = window.setInterval(tick, 250);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+      cmtRemainingMsRef.current = Math.max(0, cmtEndAtRef.current - Date.now());
+    };
   }, [cmtRunning]);
+
+  const resetCmt = () => {
+    setCmtRunning(false);
+    cmtRemainingMsRef.current = CMT_TOTAL_SECONDS * 1000;
+    cmtLastShownRef.current = CMT_TOTAL_SECONDS;
+    setCmtSecondsLeft(CMT_TOTAL_SECONDS);
+  };
 
   const parseCurrent = (): number | null => {
     if (!buffer.trim()) return null;
@@ -230,9 +241,10 @@ export function NumericKeypad({
         : { label: '+1', value: '+1' };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex h-full min-h-0 flex-col gap-2">
+     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain">
       {/* Live input display + instant score */}
-      <div className="rounded-2xl border-2 border-slate-200 bg-slate-50 p-4">
+      <div className="rounded-2xl border-2 border-slate-200 bg-slate-50 p-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -254,7 +266,7 @@ export function NumericKeypad({
               aria-label="Zadaný výkon"
               className="mt-0.5 w-full bg-transparent text-4xl font-black tracking-tight text-slate-900 tabular-nums focus:outline-none placeholder:text-slate-300"
             />
-            <div className="mt-1 text-xs text-slate-500">{hintText}</div>
+            <div className="mt-1 text-xs text-slate-500 [@media(max-height:760px)]:hidden">{hintText}</div>
           </div>
 
           <div className="shrink-0 text-right">
@@ -299,7 +311,7 @@ export function NumericKeypad({
               <button
                 type="button"
                 onClick={() => {
-                  if (cmtSecondsLeft === 0) setCmtSecondsLeft(120);
+                  if (cmtSecondsLeft === 0) resetCmt();
                   playBeep(880, 120, 0.25);
                   setCmtRunning((r) => !r);
                 }}
@@ -312,10 +324,7 @@ export function NumericKeypad({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setCmtRunning(false);
-                  setCmtSecondsLeft(120);
-                }}
+                onClick={resetCmt}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                 title="Resetovat odpočet 2:00"
               >
@@ -349,7 +358,7 @@ export function NumericKeypad({
             key={digit}
             type="button"
             onClick={() => appendKey(digit)}
-            className="h-14 sm:h-16 rounded-xl border border-slate-300 bg-white text-2xl font-bold text-slate-900 shadow-xs hover:bg-slate-50 active:scale-95 active:bg-blue-50 transition tabular-nums"
+            className="h-[clamp(2.25rem,6dvh,4rem)] rounded-xl border border-slate-300 bg-white text-2xl font-bold text-slate-900 shadow-xs hover:bg-slate-50 active:scale-95 active:bg-blue-50 transition tabular-nums"
           >
             {digit}
           </button>
@@ -361,7 +370,7 @@ export function NumericKeypad({
             if (specialKey.value === '+1') handleIncrementRep();
             else appendKey(specialKey.value);
           }}
-          className={`h-14 sm:h-16 rounded-xl border text-xl font-bold shadow-xs active:scale-95 transition ${
+          className={`h-[clamp(2.25rem,6dvh,4rem)] rounded-xl border text-xl font-bold shadow-xs active:scale-95 transition ${
             specialKey.value === '+1'
               ? 'border-blue-300 bg-blue-50 text-blue-900 hover:bg-blue-100'
               : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200'
@@ -379,7 +388,7 @@ export function NumericKeypad({
         <button
           type="button"
           onClick={() => appendKey('0')}
-          className="h-14 sm:h-16 rounded-xl border border-slate-300 bg-white text-2xl font-bold text-slate-900 shadow-xs hover:bg-slate-50 active:scale-95 active:bg-blue-50 transition tabular-nums"
+          className="h-[clamp(2.25rem,6dvh,4rem)] rounded-xl border border-slate-300 bg-white text-2xl font-bold text-slate-900 shadow-xs hover:bg-slate-50 active:scale-95 active:bg-blue-50 transition tabular-nums"
         >
           0
         </button>
@@ -388,18 +397,20 @@ export function NumericKeypad({
           type="button"
           onClick={handleBackspace}
           aria-label="Smazat poslední znak"
-          className="flex h-14 sm:h-16 items-center justify-center rounded-xl border border-slate-300 bg-slate-100 text-slate-800 shadow-xs hover:bg-slate-200 active:scale-95 transition"
+          className="flex h-[clamp(2.25rem,6dvh,4rem)] items-center justify-center rounded-xl border border-slate-300 bg-slate-100 text-slate-800 shadow-xs hover:bg-slate-200 active:scale-95 transition"
         >
           <Delete className="h-6 w-6" />
         </button>
       </div>
 
-      {/* Primary & Secondary Action Buttons */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+     </div>
+
+      {/* Primary & Secondary Action Buttons – always pinned inside the visible area */}
+      <div className="grid shrink-0 grid-cols-12 gap-2 border-t border-slate-100 pt-2">
         <button
           type="button"
           onClick={onSaveDnsDnf}
-          className="sm:col-span-3 inline-flex h-14 items-center justify-center gap-1.5 rounded-xl border border-red-300 bg-red-50 px-3 text-sm font-bold text-red-800 hover:bg-red-100 active:scale-95 transition"
+          className="col-span-6 @md:col-span-3 inline-flex h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-red-300 bg-red-50 px-2 text-[13px] font-bold text-red-800 hover:bg-red-100 active:scale-95 transition"
         >
           <Ban className="h-4 w-4" />
           DNS / DNF (0 b.)
@@ -411,7 +422,7 @@ export function NumericKeypad({
             setBuffer('');
             onClearPerformance();
           }}
-          className="sm:col-span-3 inline-flex h-14 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 active:scale-95 transition"
+          className="col-span-6 @md:col-span-3 inline-flex h-12 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 active:scale-95 transition"
         >
           <Eraser className="h-4 w-4" />
           Vymazat
@@ -421,9 +432,9 @@ export function NumericKeypad({
           type="button"
           disabled={parsedValue === null}
           onClick={handleCommit}
-          className="sm:col-span-6 inline-flex h-14 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 text-base font-black text-white shadow-md hover:bg-emerald-800 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 transition"
+          className="col-span-12 @md:col-span-6 @md:order-2 order-first inline-flex h-14 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 text-base font-black text-white shadow-md hover:bg-emerald-800 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 transition"
         >
-          ULOŽIT A DALŠÍ
+          POTVRDIT A DALŠÍ
           <CornerDownLeft className="h-5 w-5" />
         </button>
       </div>

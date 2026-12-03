@@ -82,3 +82,30 @@ export function heatProgress(
   const inView = runners.filter((r) => view === 'all' || assignments[r.id] === view);
   return { done: inView.filter((r) => r.hasTime).length, total: inView.length };
 }
+
+export interface BibRunner {
+  id: string;
+  /** Number shown on the runner card (start number, or list order when unnumbered). */
+  bib: number;
+}
+
+/** Assigns every runner whose bib lies in [from, to] to the heat; returns the new map and the count. */
+export function assignBibRange(
+  assignments: HeatAssignments,
+  runners: BibRunner[],
+  from: number,
+  to: number,
+  heat: number,
+): { assignments: HeatAssignments; count: number } {
+  const lo = Math.min(from, to);
+  const hi = Math.max(from, to);
+  const next = { ...assignments };
+  let count = 0;
+  for (const r of runners) {
+    if (r.bib >= lo && r.bib <= hi) {
+      next[r.id] = heat;
+      count++;
+    }
+  }
+  return { assignments: next, count };
+}

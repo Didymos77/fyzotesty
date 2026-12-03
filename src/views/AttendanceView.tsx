@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDownAZ,
   ArrowRight,
   Check,
   CheckCheck,
@@ -100,14 +101,14 @@ export function AttendanceView({
     }
   };
 
-  const handleAssignNumbersClick = () => {
+  const handleAssignNumbersClick = (sortAlphabetically: boolean) => {
     if (absentCount > 0 || pendingCount > 0) {
       const proceed = window.confirm(
         `V seznamu je ještě ${absentCount} nepřítomných a ${pendingCount} neoznačených osob.\n\nStartovní čísla se přiřadí pouze PŘÍTOMNÝM (${presentCount} osob).\nDoporučujeme nejprve vyřadit nepřítomné. Chcete přesto přiřadit čísla přítomným nyní?`,
       );
       if (!proceed) return;
     }
-    void onAutoAssignStartNumbers(false);
+    void onAutoAssignStartNumbers(sortAlphabetically);
   };
 
   return (
@@ -120,7 +121,7 @@ export function AttendanceView({
               2. Prezence na místě (kontrola osobního dokladu) a startovní čísla
             </h2>
             <p className="text-sm text-slate-600">
-              Ověřte <strong>jméno a datum narození</strong> podle občanského průkazu, odškrtněte přítomné, vyřaďte nepřítomné a poté automaticky přiřaďte startovní čísla / vesty.
+              Nejrychleji: klepněte na <strong>Označit všechny přítomné</strong>, ověřte <strong>jméno a datum narození</strong> podle dokladu, u těch, kdo nepřišli, klepněte na zelené <strong>Přítomen</strong> (změní se na Nepřítomen), vyřaďte nepřítomné a přiřaďte startovní čísla / vesty.
             </p>
           </div>
 
@@ -147,10 +148,10 @@ export function AttendanceView({
               type="button"
               onClick={() => void onMarkAllPresent()}
               disabled={participants.length === 0}
-              className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40"
+              className="inline-flex h-12 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-black text-white shadow-sm hover:bg-emerald-800 disabled:opacity-40 active:scale-95 transition"
             >
-              <CheckCheck className="h-4 w-4 text-emerald-700" />
-              Označit všechny přítomné
+              <CheckCheck className="h-5 w-5" />
+              Označit všechny přítomné ({participants.length})
             </button>
 
             <button
@@ -165,12 +166,22 @@ export function AttendanceView({
 
             <button
               type="button"
-              onClick={handleAssignNumbersClick}
+              onClick={() => handleAssignNumbersClick(false)}
               disabled={presentCount === 0}
               className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-[#0f294a] px-4 text-xs sm:text-sm font-bold text-white hover:bg-[#173a66] disabled:opacity-40 active:scale-95 transition"
             >
               <Hash className="h-4 w-4 text-amber-300" />
               Automaticky přiřadit startovní čísla (1..{presentCount})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleAssignNumbersClick(true)}
+              disabled={presentCount === 0}
+              className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#0f294a] bg-white px-4 text-xs sm:text-sm font-bold text-[#0f294a] hover:bg-slate-50 disabled:opacity-40 active:scale-95 transition"
+            >
+              <ArrowDownAZ className="h-4 w-4" />
+              Přiřadit čísla podle abecedy
             </button>
 
             <button
@@ -338,7 +349,7 @@ export function AttendanceView({
                     onClick={() =>
                       void onSetAttendance(
                         p.id,
-                        p.attendance === 'present' ? 'pending' : 'present',
+                        p.attendance === 'present' ? 'absent' : 'present',
                       )
                     }
                     className={`inline-flex h-12 min-w-[122px] items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition active:scale-95 ${
