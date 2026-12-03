@@ -41,13 +41,13 @@ export function CertificateTemplateSection() {
     <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
       <div>
         <div className="text-xs font-bold uppercase tracking-wide text-slate-600">
-          Šablona osvědčení (podklad s podpisem a razítkem)
+          Šablona osvědčení (vyplňovaný formulář s podpisem a razítkem)
         </div>
         <p className="mt-1 text-xs text-slate-500">
           Nahrajte jednou na tomto zařízení (PDF, PNG nebo JPEG, A4 na výšku). Šablona se uloží
           pouze do paměti prohlížeče (IndexedDB), funguje offline a je součástí JSON zálohy termínu.
-          Nikdy se neodesílá na server ani do repozitáře. Slouží jako podklad (např. podpis a
-          razítko), text osvědčení se tiskne přes ni.
+          Nikdy se neodesílá na server ani do repozitáře. Má to být celý prázdný formulář
+          osvědčení (včetně podpisu a razítka); aplikace do něj jen doplní hodnoty uchazeče.
         </p>
       </div>
 
