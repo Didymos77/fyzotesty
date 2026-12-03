@@ -241,10 +241,10 @@ export function NumericKeypad({
         : { label: '+1', value: '+1' };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
-     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain">
+    <div className="flex h-full min-h-0 flex-col gap-2 [@media(max-height:820px)]:gap-1.5">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain [@media(max-height:820px)]:gap-1.5">
       {/* Live input display + instant score */}
-      <div className="rounded-2xl border-2 border-slate-200 bg-slate-50 p-3">
+      <div className="shrink-0 rounded-2xl border-2 border-slate-200 bg-slate-50 p-3 [@media(max-height:820px)]:rounded-xl [@media(max-height:820px)]:px-3 [@media(max-height:820px)]:py-1.5">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -264,19 +264,19 @@ export function NumericKeypad({
                     : '0'
               }
               aria-label="Zadaný výkon"
-              className="mt-0.5 w-full bg-transparent text-4xl font-black tracking-tight text-slate-900 tabular-nums focus:outline-none placeholder:text-slate-300"
+              className="mt-0.5 w-full bg-transparent text-4xl [@media(max-height:820px)]:text-3xl [@media(max-height:820px)]:leading-9 font-black tracking-tight text-slate-900 tabular-nums focus:outline-none placeholder:text-slate-300"
             />
-            <div className="mt-1 text-xs text-slate-500 [@media(max-height:760px)]:hidden">{hintText}</div>
+            <div className="mt-1 text-xs text-slate-500 [@media(max-height:820px)]:hidden">{hintText}</div>
           </div>
 
           <div className="shrink-0 text-right">
             <div className="text-xs font-semibold uppercase text-slate-500">Náhled / body</div>
-            <div className="text-base font-bold text-slate-700 tabular-nums">
+            <div className="text-base [@media(max-height:820px)]:text-sm font-bold text-slate-700 tabular-nums">
               {formattedPreview()}
             </div>
             {livePoints !== null && (
               <div
-                className={`mt-1 inline-flex items-center rounded-xl px-3 py-1 text-xl font-black tabular-nums ${
+                className={`mt-1 inline-flex items-center rounded-xl px-3 py-1 text-xl [@media(max-height:820px)]:py-0 [@media(max-height:820px)]:text-lg font-black tabular-nums ${
                   meetsMin
                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                     : 'bg-red-100 text-red-800 border border-red-300'
@@ -293,12 +293,12 @@ export function NumericKeypad({
 
         {/* Discipline-specific quick helpers */}
         {disciplineId === 'test_4' && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200 pt-3 [@media(max-height:820px)]:mt-1.5 [@media(max-height:820px)]:pt-1.5">
             <div className="flex items-center gap-2">
               <Timer className="h-5 w-5 text-blue-700" />
               <span className="text-xs font-bold uppercase text-slate-600">Odpočet CMT 2:00</span>
               <span
-                className={`rounded-lg px-2.5 py-1 text-lg font-black tabular-nums ${
+                className={`rounded-lg px-2.5 py-1 text-lg [@media(max-height:820px)]:py-0 font-black tabular-nums ${
                   cmtSecondsLeft <= 10
                     ? 'bg-red-100 text-red-700'
                     : 'bg-white text-slate-900 border border-slate-200'
@@ -315,7 +315,7 @@ export function NumericKeypad({
                   playBeep(880, 120, 0.25);
                   setCmtRunning((r) => !r);
                 }}
-                className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold text-white transition ${
+                className={`inline-flex h-10 [@media(max-height:820px)]:h-9 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold text-white transition ${
                   cmtRunning ? 'bg-amber-600 hover:bg-amber-700' : 'bg-blue-700 hover:bg-blue-800'
                 }`}
               >
@@ -325,7 +325,7 @@ export function NumericKeypad({
               <button
                 type="button"
                 onClick={resetCmt}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                className="inline-flex h-10 w-10 [@media(max-height:820px)]:h-9 [@media(max-height:820px)]:w-9 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                 title="Resetovat odpočet 2:00"
               >
                 <RotateCcw className="h-4 w-4" />
@@ -335,14 +335,15 @@ export function NumericKeypad({
         )}
 
         {disciplineId === 'test_5' && onOpenGroupStopwatch && (
-          <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200 pt-3">
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200 pt-3 [@media(max-height:820px)]:mt-1.5 [@media(max-height:820px)]:pt-1.5">
             <span className="text-xs text-slate-600">
-              Běží skupina najednou? Použijte hromadné stopky a klepejte na dobíhající čísla.
+              <span className="[@media(max-height:820px)]:hidden">Běží skupina najednou? Použijte hromadné stopky a klepejte na dobíhající čísla.</span>
+              <span className="hidden [@media(max-height:820px)]:inline">Běží skupina najednou?</span>
             </span>
             <button
               type="button"
               onClick={onOpenGroupStopwatch}
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-700 px-3.5 text-sm font-bold text-white hover:bg-indigo-800 active:scale-95 transition"
+              className="inline-flex h-10 [@media(max-height:820px)]:h-9 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-700 px-3.5 text-sm font-bold text-white hover:bg-indigo-800 active:scale-95 transition"
             >
               <Timer className="h-4 w-4" />
               Hromadné stopky
@@ -352,13 +353,13 @@ export function NumericKeypad({
       </div>
 
       {/* Large Touch Numeric Keypad (iPad friendly >= 56px tall keys) */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid min-h-[calc(4*2.5rem+3*0.375rem)] max-h-[19rem] flex-1 grid-cols-3 grid-rows-[repeat(4,minmax(2.5rem,1fr))] gap-2 [@media(max-height:820px)]:gap-1.5">
         {['7', '8', '9', '4', '5', '6', '1', '2', '3'].map((digit) => (
           <button
             key={digit}
             type="button"
             onClick={() => appendKey(digit)}
-            className="h-[clamp(2.25rem,6dvh,4rem)] rounded-xl border border-slate-300 bg-white text-2xl font-bold text-slate-900 shadow-xs hover:bg-slate-50 active:scale-95 active:bg-blue-50 transition tabular-nums"
+            className="h-full rounded-xl border border-slate-300 bg-white text-2xl font-bold text-slate-900 shadow-xs hover:bg-slate-50 active:scale-95 active:bg-blue-50 transition tabular-nums"
           >
             {digit}
           </button>
@@ -370,7 +371,7 @@ export function NumericKeypad({
             if (specialKey.value === '+1') handleIncrementRep();
             else appendKey(specialKey.value);
           }}
-          className={`h-[clamp(2.25rem,6dvh,4rem)] rounded-xl border text-xl font-bold shadow-xs active:scale-95 transition ${
+          className={`h-full rounded-xl border text-xl font-bold shadow-xs active:scale-95 transition ${
             specialKey.value === '+1'
               ? 'border-blue-300 bg-blue-50 text-blue-900 hover:bg-blue-100'
               : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200'
@@ -388,7 +389,7 @@ export function NumericKeypad({
         <button
           type="button"
           onClick={() => appendKey('0')}
-          className="h-[clamp(2.25rem,6dvh,4rem)] rounded-xl border border-slate-300 bg-white text-2xl font-bold text-slate-900 shadow-xs hover:bg-slate-50 active:scale-95 active:bg-blue-50 transition tabular-nums"
+          className="h-full rounded-xl border border-slate-300 bg-white text-2xl font-bold text-slate-900 shadow-xs hover:bg-slate-50 active:scale-95 active:bg-blue-50 transition tabular-nums"
         >
           0
         </button>
@@ -397,7 +398,7 @@ export function NumericKeypad({
           type="button"
           onClick={handleBackspace}
           aria-label="Smazat poslední znak"
-          className="flex h-[clamp(2.25rem,6dvh,4rem)] items-center justify-center rounded-xl border border-slate-300 bg-slate-100 text-slate-800 shadow-xs hover:bg-slate-200 active:scale-95 transition"
+          className="flex h-full items-center justify-center rounded-xl border border-slate-300 bg-slate-100 text-slate-800 shadow-xs hover:bg-slate-200 active:scale-95 transition"
         >
           <Delete className="h-6 w-6" />
         </button>
@@ -406,11 +407,11 @@ export function NumericKeypad({
      </div>
 
       {/* Primary & Secondary Action Buttons – always pinned inside the visible area */}
-      <div className="grid shrink-0 grid-cols-12 gap-2 border-t border-slate-100 pt-2">
+      <div className="grid shrink-0 grid-cols-12 gap-2 border-t border-slate-100 pt-2 [@media(max-height:820px)]:gap-1.5 [@media(max-height:820px)]:pt-1.5">
         <button
           type="button"
           onClick={onSaveDnsDnf}
-          className="col-span-6 @md:col-span-3 inline-flex h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-red-300 bg-red-50 px-2 text-[13px] font-bold text-red-800 hover:bg-red-100 active:scale-95 transition"
+          className="col-span-6 @md:col-span-3 inline-flex h-12 [@media(max-height:820px)]:h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-red-300 bg-red-50 px-2 text-[13px] font-bold text-red-800 hover:bg-red-100 active:scale-95 transition"
         >
           <Ban className="h-4 w-4" />
           DNS / DNF (0 b.)
@@ -422,7 +423,7 @@ export function NumericKeypad({
             setBuffer('');
             onClearPerformance();
           }}
-          className="col-span-6 @md:col-span-3 inline-flex h-12 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 active:scale-95 transition"
+          className="col-span-6 @md:col-span-3 inline-flex h-12 [@media(max-height:820px)]:h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 active:scale-95 transition"
         >
           <Eraser className="h-4 w-4" />
           Vymazat
@@ -432,7 +433,7 @@ export function NumericKeypad({
           type="button"
           disabled={parsedValue === null}
           onClick={handleCommit}
-          className="col-span-12 @md:col-span-6 @md:order-2 order-first inline-flex h-14 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 text-base font-black text-white shadow-md hover:bg-emerald-800 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 transition"
+          className="col-span-12 @md:col-span-6 @md:order-2 order-first inline-flex h-14 [@media(max-height:820px)]:h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 text-base font-black text-white shadow-md hover:bg-emerald-800 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 transition"
         >
           POTVRDIT A DALŠÍ
           <CornerDownLeft className="h-5 w-5" />

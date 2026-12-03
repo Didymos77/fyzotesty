@@ -79,7 +79,7 @@ const HEADER_ALIASES: Record<CanonicalColumn, string[]> = {
   birthDateRaw: ['dat_nar', 'dat nar', 'datum narozeni', 'narozeni', 'narozen', 'birth date'],
   group: ['sk_tp', 'sk tp', 'skupina', 'skupina fyz zpusobilosti', 'sk'],
   gender: ['pohlavi', 'rod', 'm z', 'gender'],
-  test_1: ['cl_v', 'cl v', 'clunek', 'clunkovy beh', 'test 1', 'clunek s'],
+  test_1: ['cl_v', 'cl v', 'clunek', 'clunkovy beh', 'cl beh', 'cl beh s', 'test 1', 'clunek s'],
   test_3: ['kl_v', 'kl v', 'kliky', 'klik', 'test 3', 'kliky poc'],
   test_4: ['cmt_v', 'cmt v', 'cmt', 'celomotoricky test', 'test 4', 'cmt poc'],
   test_5: ['beh_v', 'beh v', 'beh', 'beh 1000', 'beh 1000 m', 'beh 1000m', 'test 5', 'beh 1 km'],

@@ -23,7 +23,7 @@ const COLUMNS: ColumnDef[] = [
   { header: 'Příjmení, jméno', width: 146, align: 'left' },
   { header: 'Dat. nar.', width: 62, align: 'center' },
   { header: 'Sk.', width: 30, align: 'center' },
-  { header: 'Člunek [s]', width: 52, align: 'right' },
+  { header: 'čl. běh [s]', width: 52, align: 'right' },
   { header: 'Čl. b', width: 32, align: 'right' },
   { header: 'Kliky', width: 42, align: 'right' },
   { header: 'Kl. b', width: 32, align: 'right' },

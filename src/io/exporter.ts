@@ -22,8 +22,8 @@ export const SUMMARY_HEADERS = [
   'Skupina (zadána)',
   'Skupina (osvědčení)',
   'Výjimka 2C',
-  'Člunek [s]',
-  'Člunek [b]',
+  'čl. běh [s]',
+  'čl. běh [b]',
   'Kliky [poč.]',
   'Kliky [b]',
   'CMT [poč.]',
@@ -93,8 +93,8 @@ export function generateSummaryXlsx(participants: Participant[], session: TestSe
     { wch: 14 }, // Skupina zadána
     { wch: 16 }, // Skupina osvědčení
     { wch: 11 }, // Výjimka 2C
-    { wch: 11 }, // Člunek s
-    { wch: 10 }, // Člunek b
+    { wch: 11 }, // čl. běh s
+    { wch: 10 }, // čl. běh b
     { wch: 12 }, // Kliky
     { wch: 9 },  // Kliky b
     { wch: 11 }, // CMT

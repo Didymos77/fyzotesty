@@ -596,7 +596,7 @@ export function ResultsExportView({
               <th className="px-2.5 py-3 text-left">Účastník</th>
               <th className="px-2.5 py-3 text-center">Sk.</th>
               <th className="px-2.5 py-3 text-center">M/Ž</th>
-              <th className="px-2.5 py-3 text-right">Člunek</th>
+              <th className="px-2.5 py-3 text-right">čl. běh</th>
               <th className="px-2.5 py-3 text-right">Kliky</th>
               <th className="px-2.5 py-3 text-right">CMT</th>
               <th className="px-2.5 py-3 text-right">Běh 1 km</th>
