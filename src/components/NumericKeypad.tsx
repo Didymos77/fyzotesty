@@ -20,7 +20,7 @@ import {
   SCORING_CONFIG,
 } from '../engine/scoring';
 import type { DisciplineId, GroupCode, Participant } from '../types/models';
-import { playBeep, playTimerFinishChime } from '../utils/audio';
+import { isCountdownMilestone, playBeep, playCountdownMilestone, playTimerFinishChime } from '../utils/audio';
 
 interface NumericKeypadProps {
   disciplineId: DisciplineId;
@@ -82,7 +82,9 @@ export function NumericKeypad({
           playTimerFinishChime();
           return 0;
         }
-        if (prev === 11 || prev === 4 || prev === 3 || prev === 2) {
+        if (isCountdownMilestone(prev - 1)) {
+          playCountdownMilestone();
+        } else if (prev === 11 || prev === 4 || prev === 3 || prev === 2) {
           playBeep(700, 90, 0.2);
         }
         return prev - 1;

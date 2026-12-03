@@ -83,9 +83,17 @@ Aplikace používá relativní `base: './'`, takže funguje na podadrese `/fyzot
 - Fronta vlevo je seřazena podle startovních čísel. Účastníci skupin **3 a 4** jsou u *Kliků* automaticky přeskočeni (*Sk. 3 – nekoná*).
 - Vlastní dotyková klávesnice neskrývá obrazovku systémovou klávesnicí iPadu:
   - Člunkový běh: zadání např. `107` se samo vyhodnotí jako `10,7 s` (lze psát i s čárkou/tečkou).
-  - Běh 1000 m: zadání `359` se vyhodnotí jako `3:59` (k dispozici jsou i **Hromadné stopky 1000 m** s odklepáváním běžců při proběhnutí cílem).
-  - CMT: vestavěný **odpočet 2:00** se zvukovým signálem a tlačítkem `+1`.
+  - Běh 1000 m: zadání `359` se vyhodnotí jako `3:59` (k dispozici jsou i **Hromadné stopky** s počítáním kol, viz níže).
+  - CMT: vestavěný **odpočet 2:00** se zvukovým signálem a tlačítkem `+1`. Odpočet navíc krátce **dvakrát pípne při zbývající 1:00, 0:30 a 0:15** (pípání funguje offline, zvuk iPadu nesmí být ztlumený).
 - Po kliknutí na **ULOŽIT A DALŠÍ** se výkon ihned uloží do zařízení a kurzor skočí na dalšího nezadaného účastníka.
+
+#### Hromadné stopky Běhu (více kol)
+1. U disciplíny **Běh** otevřete **Hromadné stopky**. Stopky se spouští **jednou pro všechny** tlačítkem **START** (společný start) a jedny běží pro celou skupinu.
+2. **Počet kol je nastavitelný** (1–30) tlačítky **−** / **+** nebo rychlou volbou **3 / 10 / 11** (např. 3 kola venku, 10 nebo 11 kol v tělocvičně). Lze jej změnit před startem i za běhu; hodnota se pamatuje v zařízení.
+3. Při každém průchodu klepněte na **startovní číslo** běžce (kartu s číslem). Tím se mu zapíše kolo; aktuální stav je vidět na kartě jako např. **2/3** a v pruhu kol pod ním. Omylem zapsané kolo vrátíte tlačítkem **Kolo** (↩) na kartě. Opakované klepnutí na stejné číslo během 1,5 s se ignoruje.
+4. Jakmile běžec **vstoupí do posledního kola**, zobrazí se výrazné červené upozornění **POSLEDNÍ KOLO** s číslem a jménem, zazní dvojité pípnutí a karta zůstane červeně zvýrazněná se štítkem „Poslední kolo“.
+5. Klepnutí na číslo běžce v posledním kole je **cíl**: jeho čas se **automaticky zapíše ze společných stopek** (stejně jako dříve) a karta zezelená s časem a body. Zápis lze tlačítkem **Zrušit** vrátit; běžec se pak vrátí do posledního kola.
+6. Klepání na čísla funguje až po spuštění stopek. Tlačítko **Reset** vynuluje stopky i počítadla kol (již uložené časy zůstanou).
 
 ### Krok 4 – Výsledky & Export
 - Přehled bodů, splnění minima v jednotlivých disciplínách (červené zvýraznění pod 4 b.), splnění na výjimku **2C** (modrý štítek) a platnosti osvědčení (`+18 měsíců` jen při splnění; při nesplnění zůstává prázdná).

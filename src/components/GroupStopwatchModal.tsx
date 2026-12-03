@@ -1,8 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Pause, Play, RotateCcw, Timer, Undo2, X } from 'lucide-react';
+import { Check, Flag, Minus, Pause, Play, Plus, RotateCcw, Timer, Undo2, X } from 'lucide-react';
 import { calculateDisciplinePoints, formatRunSeconds } from '../engine/scoring';
+import {
+  clampLapCount,
+  clampLapState,
+  currentLap,
+  DEFAULT_LAP_COUNT,
+  isOnFinalLap,
+  MAX_LAP_COUNT,
+  MIN_LAP_COUNT,
+  registerLapTap,
+  undoLap,
+  type LapState,
+} from '../engine/laps';
 import type { Participant } from '../types/models';
 import { playBeep } from '../utils/audio';
+
+const LAP_COUNT_STORAGE_KEY = 'fyzotesty.stopwatch.lapCount';
+
+function loadLapCount(): number {
+  try {
+    const raw = window.localStorage.getItem(LAP_COUNT_STORAGE_KEY);
+    return raw ? clampLapCount(Number(raw)) : DEFAULT_LAP_COUNT;
+  } catch {
+    return DEFAULT_LAP_COUNT;
+  }
+}
 
 interface GroupStopwatchModalProps {
   open: boolean;
@@ -23,6 +46,10 @@ export function GroupStopwatchModal({
   const [elapsedMs, setElapsedMs] = useState(0);
   const startAnchorRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
+  const [lapCount, setLapCount] = useState<number>(loadLapCount);
+  const [laps, setLaps] = useState<Record<string, LapState>>({});
+  const [finalLapAlert, setFinalLapAlert] = useState<string | null>(null);
+  const alertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!running) {
@@ -42,6 +69,12 @@ export function GroupStopwatchModal({
     };
   }, [running]);
 
+  useEffect(() => {
+    return () => {
+      if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
+    };
+  }, []);
+
   if (!open) return null;
 
   const totalSec = Math.floor(elapsedMs / 1000);
@@ -59,13 +92,59 @@ export function GroupStopwatchModal({
     }
     setRunning(false);
     setElapsedMs(0);
+    setLaps({});
+    setFinalLapAlert(null);
+  };
+
+  const handleChangeLapCount = (next: number) => {
+    const clamped = clampLapCount(next);
+    setLapCount(clamped);
+    try {
+      window.localStorage.setItem(LAP_COUNT_STORAGE_KEY, String(clamped));
+    } catch {
+      // Storage may be unavailable; the setting then only lasts for this session.
+    }
+    setLaps((prev) => {
+      const out: Record<string, LapState> = {};
+      for (const [id, state] of Object.entries(prev)) {
+        out[id] = clampLapState(state, clamped);
+      }
+      return out;
+    });
+  };
+
+  const showFinalLapAlert = (p: Participant) => {
+    const text = `POSLEDNÍ KOLO – #${p.startNumber ?? p.order} ${p.lastName} ${p.firstName}`;
+    setFinalLapAlert(text);
+    if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
+    alertTimerRef.current = setTimeout(() => setFinalLapAlert(null), 6000);
+    playBeep(1320, 160, 0.3);
+    setTimeout(() => playBeep(1320, 160, 0.3), 240);
   };
 
   const handleTapRunner = async (p: Participant) => {
     if (p.performances.test_5 !== undefined) return;
-    const secToSave = Math.max(1, totalSec);
-    playBeep(1100, 80, 0.2);
-    await onRecordFinish(p.id, secToSave);
+    if (elapsedMs <= 0) return;
+    const result = registerLapTap(laps[p.id], lapCount, elapsedMs);
+    if (result.kind === 'ignored') return;
+    setLaps((prev) => ({ ...prev, [p.id]: result.state }));
+    if (result.kind === 'lap') {
+      playBeep(900, 70, 0.2);
+    } else if (result.kind === 'final_lap') {
+      showFinalLapAlert(p);
+    } else {
+      playBeep(1100, 80, 0.2);
+      await onRecordFinish(p.id, Math.max(1, totalSec));
+    }
+  };
+
+  const handleUndoLap = (p: Participant) => {
+    setLaps((prev) => ({ ...prev, [p.id]: undoLap(prev[p.id]) }));
+  };
+
+  const handleClearFinish = async (p: Participant) => {
+    setLaps((prev) => ({ ...prev, [p.id]: { completed: Math.max(0, lapCount - 1) } }));
+    await onClearFinish(p.id);
   };
 
   return (
@@ -77,7 +156,7 @@ export function GroupStopwatchModal({
           <div>
             <h2 className="text-base font-bold">Hromadné stopky – Běh 1000 m</h2>
             <p className="text-xs text-slate-400">
-              V cíli klepněte na kartu běžce se startovním číslem ({finishedCount}/{participants.length} v cíli)
+              Při každém průchodu klepněte na startovní číslo běžce ({finishedCount}/{participants.length} v cíli)
             </p>
           </div>
         </div>
@@ -125,6 +204,66 @@ export function GroupStopwatchModal({
         </div>
       </div>
 
+      {/* Lap count setting */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-6 py-2.5">
+        <div className="flex items-center gap-3">
+          <Flag className="h-5 w-5 text-sky-300" />
+          <span className="text-sm font-bold text-slate-200">Počet kol</span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label="Méně kol"
+              disabled={lapCount <= MIN_LAP_COUNT}
+              onClick={() => handleChangeLapCount(lapCount - 1)}
+              className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 active:scale-95 disabled:opacity-40"
+            >
+              <Minus className="h-5 w-5" />
+            </button>
+            <span className="min-w-[3rem] text-center text-3xl font-black tabular-nums text-sky-300">
+              {lapCount}
+            </span>
+            <button
+              type="button"
+              aria-label="Více kol"
+              disabled={lapCount >= MAX_LAP_COUNT}
+              onClick={() => handleChangeLapCount(lapCount + 1)}
+              className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 active:scale-95 disabled:opacity-40"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="hidden gap-1.5 sm:flex">
+            {[3, 10, 11].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => handleChangeLapCount(n)}
+                className={`h-10 min-w-[44px] rounded-lg px-2.5 text-sm font-bold ${
+                  lapCount === n ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="text-xs text-slate-400">
+          Klepnutí na číslo = další kolo; klepnutí v posledním kole = cíl a zápis času ze stopek.
+        </p>
+      </div>
+
+      {finalLapAlert && (
+        <button
+          type="button"
+          onClick={() => setFinalLapAlert(null)}
+          role="alert"
+          className="flex items-center justify-center gap-3 bg-red-600 px-4 py-3.5 text-center text-xl font-black text-white animate-pulse"
+        >
+          <Flag className="h-6 w-6" />
+          {finalLapAlert}
+        </button>
+      )}
+
       {/* Runner cards grid */}
       <div className="flex-1 overflow-y-auto p-4">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -138,6 +277,10 @@ export function GroupStopwatchModal({
                   ? 0
                   : null;
             const badgeNum = p.startNumber ?? p.order;
+            const lapState = laps[p.id];
+            const lap = currentLap(lapState, lapCount);
+            const finalLap = !done && isOnFinalLap(lapState, lapCount);
+            const lapsDone = lapState?.completed ?? 0;
 
             return (
               <div
@@ -154,7 +297,9 @@ export function GroupStopwatchModal({
                 className={`relative flex min-h-[104px] flex-col justify-between rounded-2xl border-2 p-3.5 text-left transition select-none ${
                   done
                     ? 'border-emerald-600/70 bg-emerald-950/60'
-                    : 'cursor-pointer border-slate-700 bg-slate-800 hover:border-amber-400 active:scale-95 active:bg-slate-700'
+                    : finalLap
+                      ? 'cursor-pointer border-red-500 bg-red-950/60 hover:border-red-300 active:scale-95'
+                      : 'cursor-pointer border-slate-700 bg-slate-800 hover:border-amber-400 active:scale-95 active:bg-slate-700'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -171,7 +316,7 @@ export function GroupStopwatchModal({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        void onClearFinish(p.id);
+                        void handleClearFinish(p);
                       }}
                       title="Zrušit zaznamenaný čas"
                       className="inline-flex h-8 items-center gap-1 rounded-lg bg-slate-800/90 px-2 text-xs font-semibold text-slate-300 hover:bg-red-700 hover:text-white"
@@ -180,8 +325,24 @@ export function GroupStopwatchModal({
                       Zrušit
                     </button>
                   ) : (
-                    <span className="rounded bg-slate-700 px-1.5 py-0.5 text-xs font-bold text-slate-300">
-                      Sk. {p.group}
+                    <span className="flex items-center gap-1.5">
+                      {lapsDone > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleUndoLap(p);
+                          }}
+                          title="Vrátit poslední kolo"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-slate-700 px-2 text-xs font-semibold text-slate-200 hover:bg-red-700"
+                        >
+                          <Undo2 className="h-3.5 w-3.5" />
+                          Kolo
+                        </button>
+                      )}
+                      <span className="rounded bg-slate-700 px-1.5 py-0.5 text-xs font-bold text-slate-300">
+                        Sk. {p.group}
+                      </span>
                     </span>
                   )}
                 </div>
@@ -198,10 +359,38 @@ export function GroupStopwatchModal({
                         : `${formatRunSeconds(runPerf.totalSec)} (${pts} b.)`}
                     </div>
                   ) : (
-                    <div className="mt-1 text-xs font-medium text-amber-300/90">
-                      {elapsedMs > 0
-                        ? `Klepněte pro zápis ${formatRunSeconds(totalSec)}`
-                        : 'Spusťte stopky'}
+                    <div className="mt-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-2xl font-black tabular-nums leading-none ${
+                            finalLap ? 'text-red-300' : 'text-sky-300'
+                          }`}
+                        >
+                          {lap}/{lapCount}
+                        </span>
+                        {finalLap && (
+                          <span className="rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-black uppercase text-white">
+                            Poslední kolo
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1.5 flex gap-0.5" aria-hidden="true">
+                        {Array.from({ length: lapCount }, (_, i) => (
+                          <span
+                            key={i}
+                            className={`h-1.5 flex-1 rounded-full ${
+                              i < lapsDone ? 'bg-sky-400' : i === lap - 1 ? (finalLap ? 'bg-red-400' : 'bg-sky-700') : 'bg-slate-600'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <div className="mt-1 text-xs font-medium text-amber-300/90">
+                        {elapsedMs <= 0
+                          ? 'Spusťte stopky'
+                          : finalLap
+                            ? `Klepněte v cíli pro zápis ${formatRunSeconds(totalSec)}`
+                            : 'Klepněte při průchodu kolem'}
+                      </div>
                     </div>
                   )}
                 </div>

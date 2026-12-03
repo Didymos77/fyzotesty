@@ -41,3 +41,15 @@ export function playTimerFinishChime(): void {
   setTimeout(() => playBeep(1174, 220, 0.3), 260);
   setTimeout(() => playBeep(1396, 420, 0.35), 520);
 }
+
+/** Seconds remaining at which the 2-minute countdown plays a milestone beep. */
+export const COUNTDOWN_MILESTONES_SEC = [60, 30, 15] as const;
+
+export function isCountdownMilestone(secondsLeft: number): boolean {
+  return (COUNTDOWN_MILESTONES_SEC as readonly number[]).includes(secondsLeft);
+}
+
+export function playCountdownMilestone(): void {
+  playBeep(1000, 160, 0.3);
+  setTimeout(() => playBeep(1000, 160, 0.3), 240);
+}
