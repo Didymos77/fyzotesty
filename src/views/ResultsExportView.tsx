@@ -9,6 +9,7 @@ import {
   FileJson,
   FileSpreadsheet,
   FileText,
+  Mail,
   Printer,
   Share2,
 } from 'lucide-react';
@@ -25,6 +26,12 @@ import {
   generateSummaryXlsx,
   openPdfPreviewInTab,
 } from '../io/exporter';
+import { EmailExportDialog } from '../components/EmailExportDialog';
+import { emailSettingsFromSettings, combineRecipients } from '../io/email';
+import {
+  buildEmailAttachments,
+  type EmailExportKind,
+} from '../io/export-attachments';
 import { generateCertificatesPdf, generateSingleCertificatePdf } from '../io/pdf-certificate';
 import { generateSummaryPdf } from '../io/pdf-summary';
 import type { AppSettings, Gender, Participant, TestSession } from '../types/models';
@@ -61,6 +68,14 @@ export function ResultsExportView({
   const [bulkScope, setBulkScope] = useState<BulkScope>('evaluated');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
+  const [emailDialog, setEmailDialog] = useState<{
+    kind: EmailExportKind;
+    single?: { participant: Participant; index: number };
+  } | null>(null);
+  const emailRecipients = useMemo(() => {
+    const cfg = emailSettingsFromSettings(settings);
+    return combineRecipients(cfg.defaultRecipient, cfg.additionalRecipients);
+  }, [settings]);
 
   const ordered = useMemo(
     () => sortParticipantsForField(participants.filter((p) => p.attendance !== 'absent')),
@@ -256,6 +271,26 @@ export function ResultsExportView({
       const { bytes, fileName } = await exportSessionJsonBackup(session.id);
       await deliverFile(bytes, fileName, 'application/json', true);
       onToast('JSON záloha termínu připravena k uložení.');
+    });
+  };
+
+  const buildAttachmentsForEmail = async (kind: EmailExportKind) => {
+    const needsTemplate =
+      kind === 'certificate_single' ||
+      kind === 'certs_bulk_pdf' ||
+      kind === 'certs_zip' ||
+      kind === 'complete_zip';
+    if (needsTemplate && !(await confirmWithoutTemplate())) return [];
+    if ((kind === 'certs_bulk_pdf' || kind === 'certs_zip') && targetParticipantsForBulk.length === 0) {
+      throw new Error('Pro zvolený rozsah nejsou žádní účastníci.');
+    }
+    return buildEmailAttachments(kind, {
+      session,
+      ordered,
+      certificateTargets: targetParticipantsForBulk,
+      single: emailDialog?.single,
+      printTotalInHeader: settings.printTotalInHeader,
+      template: needsTemplate ? await getCertificateTemplate() : null,
     });
   };
 
@@ -489,7 +524,59 @@ export function ResultsExportView({
             </button>
           </div>
         </div>
+
+        {/* E-mail export (vždy s výslovným potvrzením uživatele) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+          <div className="text-xs text-slate-600">
+            <span className="font-bold uppercase text-slate-500">Příjemci e-mailu: </span>
+            {emailRecipients.length > 0 ? (
+              <strong className="break-all text-slate-900">{emailRecipients.join(', ')}</strong>
+            ) : (
+              <span className="font-semibold text-amber-800">
+                nenastaveno –{' '}
+                <button type="button" onClick={onOpenSettings} className="underline">
+                  zadat v Nastavení
+                </button>
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={!!busyLabel || ordered.length === 0}
+            onClick={() => setEmailDialog({ kind: 'certs_bulk_pdf' })}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 px-4 text-xs font-bold text-blue-900 hover:bg-blue-100 disabled:opacity-40"
+          >
+            <Mail className="h-4 w-4" />
+            Odeslat e-mailem…
+          </button>
+        </div>
       </section>
+
+      <EmailExportDialog
+        open={emailDialog !== null}
+        onClose={() => setEmailDialog(null)}
+        settings={settings}
+        session={session}
+        initialKind={emailDialog?.kind ?? 'certs_bulk_pdf'}
+        singleLabel={
+          emailDialog?.single
+            ? `${emailDialog.single.participant.lastName} ${emailDialog.single.participant.firstName}`.trim()
+            : undefined
+        }
+        availableKinds={[
+          'certificate_single',
+          'certs_bulk_pdf',
+          'certs_zip',
+          'summary_xlsx',
+          'summary_csv',
+          'summary_pdf',
+          'complete_zip',
+        ]}
+        certificateCount={targetParticipantsForBulk.length}
+        buildAttachments={buildAttachmentsForEmail}
+        onOpenSettings={onOpenSettings}
+        onToast={onToast}
+      />
 
       {/* Full Results Table */}
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
@@ -657,6 +744,17 @@ export function ResultsExportView({
                       >
                         <Share2 className="h-3.5 w-3.5" />
                         PDF
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!!busyLabel}
+                        onClick={() =>
+                          setEmailDialog({ kind: 'certificate_single', single: { participant: p, index: idx } })
+                        }
+                        title="Odeslat osvědčení e-mailem"
+                        className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+                      >
+                        <Mail className="h-4 w-4" />
                       </button>
                       <button
                         type="button"

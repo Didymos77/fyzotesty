@@ -4,10 +4,12 @@ import {
   type AppSettings,
   type CertificateTemplateAsset,
   type CertificateTemplateBackup,
+  type EmailSettingsBackup,
   type Participant,
   type TestSession,
 } from '../types/models';
 import { templateFromBackup, templateToBackup } from '../io/certificate-template';
+import { emailSettingsFromSettings, sanitizeEmailSettingsBackup } from '../io/email';
 import { createUuid, getTodayIso } from '../utils/format';
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -17,6 +19,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   chairperson: '',
   printTotalInHeader: true,
   allowException2CDefault: false,
+  emailDefaultRecipient: '',
+  emailAdditionalRecipients: [],
+  googleClientId: '',
 };
 
 export class FyzotestyDatabase extends Dexie {
@@ -122,6 +127,17 @@ export interface SessionBackupPayload {
   session: TestSession;
   participants: Participant[];
   certificateTemplate?: CertificateTemplateBackup;
+  emailSettings?: EmailSettingsBackup;
+}
+
+export async function getEmailSettingsBackup(): Promise<EmailSettingsBackup | undefined> {
+  const settings = await db.settings.get('default');
+  if (!settings) return undefined;
+  const email = emailSettingsFromSettings(settings);
+  if (!email.defaultRecipient && email.additionalRecipients.length === 0 && !email.googleClientId) {
+    return undefined;
+  }
+  return email;
 }
 
 export async function buildSessionBackup(sessionId: string): Promise<SessionBackupPayload> {
@@ -133,6 +149,7 @@ export async function buildSessionBackup(sessionId: string): Promise<SessionBack
     .sortBy('order');
 
   const template = await getCertificateTemplate();
+  const emailSettings = await getEmailSettingsBackup();
 
   return {
     schemaVersion: 1,
@@ -140,6 +157,7 @@ export async function buildSessionBackup(sessionId: string): Promise<SessionBack
     session,
     participants,
     ...(template ? { certificateTemplate: templateToBackup(template) } : {}),
+    ...(emailSettings ? { emailSettings } : {}),
   };
 }
 
@@ -178,8 +196,27 @@ export async function restoreSessionBackup(payload: SessionBackupPayload): Promi
     }
   }
 
-  await db.transaction('rw', db.sessions, db.participants, db.assets, async () => {
+  const restoredEmail = sanitizeEmailSettingsBackup(payload.emailSettings);
+  const currentSettings = await getOrCreateSettings();
+  const currentEmail = emailSettingsFromSettings(currentSettings);
+  const emailPatch: Partial<AppSettings> = {};
+  if (restoredEmail) {
+    if (!currentEmail.defaultRecipient && restoredEmail.defaultRecipient) {
+      emailPatch.emailDefaultRecipient = restoredEmail.defaultRecipient;
+      if (currentEmail.additionalRecipients.length === 0) {
+        emailPatch.emailAdditionalRecipients = restoredEmail.additionalRecipients;
+      }
+    }
+    if (!currentEmail.googleClientId && restoredEmail.googleClientId) {
+      emailPatch.googleClientId = restoredEmail.googleClientId;
+    }
+  }
+
+  await db.transaction('rw', db.sessions, db.participants, db.assets, db.settings, async () => {
     await db.sessions.add(restoredSession);
+    if (Object.keys(emailPatch).length > 0) {
+      await db.settings.put({ ...currentSettings, ...emailPatch, id: 'default' });
+    }
     if (restoredParticipants.length > 0) {
       await db.participants.bulkAdd(restoredParticipants);
     }

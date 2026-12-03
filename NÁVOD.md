@@ -38,6 +38,7 @@ Aplikace používá relativní `base: './'`, takže funguje na podadrese `/fyzot
 - V repozitáři nejsou **žádné osobní údaje, podklady (pokyny, Word/PDF/Excel), šablona osvědčení ani obrázky podpisu/razítka**. Ukázková data jsou smyšlená. `.gitignore` vylučuje `pdf, docx, rtf, xml, xlsx, csv, zip, jpg, png` (kromě ikon aplikace) a složky `uploads/`, `podklady/`, `sablony/`, `exports/`.
 - Aplikace i Pages jsou označeny `noindex, nofollow` (meta tag + `robots.txt`). Poznámka: u GitHub Pages ležícího na podadrese `/fyzotesty/` nemá `robots.txt` pro vyhledávače plnou váhu, hlavní ochranou je meta tag.
 - **Šablona osvědčení (podpis, razítko) se nahrává až na zařízení** (iPad): Nastavení útvaru → *Šablona osvědčení* → *Nahrát šablonu* (PDF/PNG/JPEG, A4 na výšku, PDF = 1. strana). Uloží se do IndexedDB, funguje offline a je součástí JSON zálohy termínu (po obnově zálohy na novém iPadu se šablona obnoví, pokud tam ještě žádná není). Šablona se tiskne jako podklad pod text osvědčení, proto by měla obsahovat jen grafiku (např. podpis, razítko), ne text osvědčení. Bez šablony aplikace při tisku zobrazí upozornění a nabídne pokračovat bez ní.
+- Politika CSP v `index.html` povoluje kromě vlastního původu pouze hostitele Googlu nutné pro volitelný koncept v Gmailu (`accounts.google.com`, `gmail.googleapis.com`); bez zadaného Client ID se na ně aplikace nikdy nepřipojí a offline provoz se nemění.
 - Citlivý obsah (JSON záloha se šablonou, exporty) ukládejte jen na zařízení nebo do soukromého úložiště, nikdy do tohoto repozitáře.
 
 ### Přidat na plochu iPadu
@@ -99,6 +100,25 @@ Aplikace používá relativní `base: './'`, takže funguje na podadrese `/fyzot
 - Přehled bodů, splnění minima v jednotlivých disciplínách (červené zvýraznění pod 4 b.), splnění na výjimku **2C** (modrý štítek) a platnosti osvědčení (`+18 měsíců` jen při splnění; při nesplnění zůstává prázdná).
 - **Osvědčení PDF (A4 na výšku):** bez podpisu a razítka (volné místo pro fyzický podpis a razítko komise), volitelný slabý součet bodů vpravo nahoře v záhlaví, možnost hromadného PDF (všichni / jen Splnil(a) / ruční výběr) i jednotlivých PDF v ZIPu.
 - **Souhrnný export:** Excel (`.xlsx`), CSV (UTF-8 BOM), tiskové PDF (A4 na šířku) a **Exportovat vše (ZIP)** včetně kompletní JSON zálohy.
+
+### Odeslání výstupů e-mailem
+Výstupy (osvědčení PDF jednotlivě, hromadně i v ZIPu, souhrnná tabulka `.xlsx` / `.csv` / PDF a kompletní ZIP) lze poslat e-mailem jako přílohy. **Aplikace nikdy neodešle e-mail sama** – vždy ho odesíláte vy v aplikaci Mail (nebo v Gmailu) po kontrole příjemců a příloh.
+
+**Nastavení příjemců (jednorázově):** Nastavení → *E-mailový export*.
+- *Výchozí příjemce* – jedna adresa (při prvním použití ji zadejte, v aplikaci ani v repozitáři není předvyplněná).
+- *Další příjemci* – volitelně, oddělené čárkou. Neplatné adresy aplikace odmítne; duplicity odstraní.
+- Adresy se ukládají do zařízení (IndexedDB) a jsou součástí **JSON zálohy** termínu (po obnově zálohy na novém iPadu se doplní, pokud tam ještě žádné nejsou). Zálohu proto ukládejte jen do soukromého úložiště.
+- Aktuální příjemci jsou vždy vidět vedle tlačítka **Odeslat e-mailem…** na stránce Výsledky & Export.
+
+**Postup (funguje offline):**
+1. Na stránce *Výsledky & Export* klepněte na **Odeslat e-mailem…** (nebo na ikonu obálky u konkrétního účastníka pro jeho osvědčení).
+2. Zvolte, co poslat. U osvědčení platí rozsah vybraný nad tlačítky (Všichni / Jen Splnil(a) / Ruční výběr).
+3. Zkontrolujte příjemce; jednotlivé adresy můžete pro tuto zprávu odškrtnout nebo jednorázově přidat další.
+4. Klepněte na **Připravit přílohy** – zobrazí se seznam souborů s velikostí. Dosud se nic neodeslalo.
+5. Klepněte na **Zkopírovat příjemce**, potom na **Otevřít sdílecí panel (Mail)**, zvolte **Mail** a v novém e-mailu vložte adresy do pole *Komu*. (Sdílecí panel iPadu neumí adresáty předvyplnit.) Odeslání potvrdíte v Mailu.
+6. Pokud sdílecí panel není dostupný (jiný prohlížeč), použijte **Stáhnout přílohy** a přiložte soubory ručně; **Nový e-mail s příjemci (bez příloh)** otevře Mail jen s předvyplněnými adresami, předmětem a textem (odkaz `mailto:` přílohy neumí).
+
+**Volitelně online – koncept v Gmailu:** v Nastavení vyplňte vlastní *Google OAuth Client ID* (aplikace žádné nemá; bez něj je funkce vypnutá a aplikace nikdy nekontaktuje servery Googlu). Po *Připravit přílohy* se v dialogu objeví blok *Koncept v Gmailu*: tlačítkem **Připravit přihlášení Google** se teprve načte přihlašovací skript Googlu, **Vytvořit koncept v Gmailu** po potvrzení a přihlášení uloží do Gmailu **pouze koncept** s přílohami. E-mail odešlete sami ve složce Koncepty. Vyžaduje internet; přístupový token se neukládá. Client ID vytvoříte v Google Cloud Console (OAuth client typu *Web application*, *Authorized JavaScript origins* = adresa aplikace, scope `gmail.compose`; vlastní účet přidejte mezi testovací uživatele). Do Nastavení nikdy nezadávejte *client secret*.
 
 ---
 

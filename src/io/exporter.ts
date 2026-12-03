@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from 'fflate';
 import * as XLSX from 'xlsx';
-import { buildSessionBackup, updateSession } from '../db/database';
+import { buildSessionBackup, getEmailSettingsBackup, updateSession } from '../db/database';
 import { evaluateParticipant } from '../engine/scoring';
 import type { CertificateTemplateAsset, Participant, TestSession } from '../types/models';
 import { formatCzechDate, sanitizeFilename } from '../utils/format';
@@ -188,6 +188,7 @@ export async function generateCompleteSessionZip(
   files[`${datePrefix}_vysledky.pdf`] = await generateSummaryPdf(participants, session, fonts);
 
   // 4) Raw JSON backup
+  const emailSettings = await getEmailSettingsBackup().catch(() => undefined);
   const backupJson = JSON.stringify(
     {
       schemaVersion: 1,
@@ -195,6 +196,7 @@ export async function generateCompleteSessionZip(
       session,
       participants,
       ...(template ? { certificateTemplate: templateToBackup(template) } : {}),
+      ...(emailSettings ? { emailSettings } : {}),
     },
     null,
     2,

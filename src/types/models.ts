@@ -75,6 +75,18 @@ export interface AppSettings {
   chairperson: string;
   printTotalInHeader: boolean;
   allowException2CDefault: boolean;
+  /** Výchozí příjemce e-mailového exportu (zadává uživatel v aplikaci, v repozitáři se nikdy nevyskytuje). */
+  emailDefaultRecipient?: string;
+  /** Volitelní další příjemci e-mailového exportu. */
+  emailAdditionalRecipients?: string[];
+  /** Vlastní Google OAuth Client ID pro volitelný online koncept v Gmailu (není tajný, ale není ani v repozitáři). */
+  googleClientId?: string;
+}
+
+export interface EmailSettingsBackup {
+  defaultRecipient: string;
+  additionalRecipients: string[];
+  googleClientId: string;
 }
 
 export type CertificateTemplateMime = 'application/pdf' | 'image/png' | 'image/jpeg';
