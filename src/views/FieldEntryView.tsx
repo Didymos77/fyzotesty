@@ -256,7 +256,7 @@ export function FieldEntryView({
     <div
       ref={rootRef}
       style={availableHeight ? { height: availableHeight } : undefined}
-      className="mx-auto box-border flex h-[calc(100dvh-8rem)] max-w-[1440px] flex-col gap-2 overflow-hidden px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pt-4"
+      className="mx-auto box-border flex h-[calc(100dvh-8rem)] max-w-[1440px] flex-col gap-2 overflow-hidden px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pt-4 [@media(max-height:820px)]:pt-2 [@media(max-height:820px)]:pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
       {/* Top 4 Discipline Switcher Tabs */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 shrink-0">
@@ -270,7 +270,7 @@ export function FieldEntryView({
               key={discId}
               type="button"
               onClick={() => void onChangeDiscipline(discId)}
-              className={`flex min-h-[54px] items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 [@media(max-height:760px)]:min-h-[44px] [@media(max-height:760px)]:py-1 text-left transition active:scale-[0.98] ${
+              className={`flex min-h-[54px] items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 [@media(max-height:820px)]:min-h-[40px] [@media(max-height:820px)]:py-1 text-left transition active:scale-[0.98] ${
                 active
                   ? 'border-[#0f294a] bg-[#0f294a] text-white shadow-md'
                   : complete
@@ -279,7 +279,7 @@ export function FieldEntryView({
               }`}
             >
               <div className="min-w-0">
-                <div className="text-[11px] font-bold uppercase opacity-75">
+                <div className="text-[11px] font-bold uppercase opacity-75 [@media(max-height:820px)]:hidden">
                   Disciplína {idx + 1}
                 </div>
                 <div className="truncate text-sm sm:text-base font-black">{cfg.shortLabel}</div>
@@ -424,26 +424,26 @@ export function FieldEntryView({
           </div>
 
           {/* RIGHT ACTIVE PARTICIPANT & KEYPAD */}
-          <div className="@container flex min-h-0 flex-col gap-2 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4 md:col-span-7">
+          <div className="@container flex min-h-0 flex-col gap-2 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4 [@media(max-height:820px)]:gap-1.5 [@media(max-height:820px)]:p-2.5 md:col-span-7">
             {activeParticipant && activeEval && (
               <>
                 {/* Active participant header */}
-                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 pb-2">
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 pb-2 [@media(max-height:820px)]:pb-1.5">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className="flex h-12 min-w-[52px] shrink-0 sm:h-14 sm:min-w-[56px] items-center justify-center rounded-2xl bg-[#0f294a] px-2.5 text-2xl font-black text-amber-300 tabular-nums shadow-xs">
+                    <div className="flex h-12 min-w-[52px] shrink-0 sm:h-14 sm:min-w-[56px] [@media(max-height:820px)]:h-10 [@media(max-height:820px)]:min-w-[46px] [@media(max-height:820px)]:text-xl items-center justify-center rounded-2xl bg-[#0f294a] px-2.5 text-2xl font-black text-amber-300 tabular-nums shadow-xs">
                       {activeParticipant.startNumber !== null
                         ? `#${activeParticipant.startNumber}`
                         : activeParticipant.order}
                     </div>
                     <div className="min-w-0">
-                      <h2 className="truncate text-lg sm:text-2xl font-black text-slate-900">
+                      <h2 className="truncate text-lg sm:text-2xl [@media(max-height:820px)]:text-lg font-black text-slate-900">
                         {formatTitleAndLastName(
                           activeParticipant.titleBefore,
                           activeParticipant.lastName,
                         )}{' '}
                         {activeParticipant.firstName}
                       </h2>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-bold">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-bold [@media(max-height:820px)]:gap-1.5">
                         <span className="rounded-md bg-slate-100 px-2 py-0.5 text-slate-700">
                           Skupina {activeParticipant.group}
                         </span>
@@ -472,7 +472,7 @@ export function FieldEntryView({
                       type="button"
                       onClick={() => stepRelative(-1)}
                       aria-label="Předchozí uchazeč"
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 active:scale-95"
+                      className="inline-flex h-11 w-11 [@media(max-height:820px)]:h-10 [@media(max-height:820px)]:w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 active:scale-95"
                     >
                       <ChevronLeft className="h-5 w-5" />
                     </button>
@@ -480,7 +480,7 @@ export function FieldEntryView({
                       type="button"
                       onClick={() => stepRelative(1)}
                       aria-label="Další uchazeč"
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 active:scale-95"
+                      className="inline-flex h-11 w-11 [@media(max-height:820px)]:h-10 [@media(max-height:820px)]:w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 active:scale-95"
                     >
                       <ChevronRight className="h-5 w-5" />
                     </button>

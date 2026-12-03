@@ -82,13 +82,13 @@ Aplikace používá relativní `base: './'`, takže funguje na podadrese `/fyzot
 - Klepněte na **Automaticky přiřadit startovní čísla (1..N)** (dle pořadí v seznamu) nebo **Přiřadit čísla podle abecedy** – přítomným se přidělí čísla 1–N. Jakékoliv startovní číslo lze kdykoliv ručně přepsat přímo v řádku.
 
 ### Krok 3 – Terén (zadávání disciplín)
-- Přepínejte mezi 4 disciplínami: **Člunkový běh 4×10 m**, **Kliky**, **CMT (2 min)** a **Běh 1000 m**.
+- Přepínejte mezi 4 disciplínami: **čl. běh 4×10 m**, **Kliky**, **CMT (2 min)** a **Běh 1000 m**.
 - Fronta vlevo je seřazena podle startovních čísel. Účastníci skupin **3 a 4** jsou u *Kliků* automaticky přeskočeni (*Sk. 3 – nekoná*).
 - Vlastní dotyková klávesnice neskrývá obrazovku systémovou klávesnicí iPadu:
-  - Člunkový běh: zadání např. `107` se samo vyhodnotí jako `10,7 s` (lze psát i s čárkou/tečkou).
+  - čl. běh: zadání např. `107` se samo vyhodnotí jako `10,7 s` (lze psát i s čárkou/tečkou).
   - Běh 1000 m: zadání `359` se vyhodnotí jako `3:59` (k dispozici jsou i **Hromadné stopky** s počítáním kol, viz níže).
   - CMT: vestavěný **odpočet 2:00** (počítá se podle systémových hodin, takže ho uspání iPadu nezpomalí) se zvukovým signálem a tlačítkem `+1`. Odpočet navíc krátce **dvakrát pípne při zbývající 1:00, 0:30 a 0:15** (pípání funguje offline, zvuk iPadu nesmí být ztlumený).
-- Po klepnutí na **POTVRDIT A DALŠÍ** se výkon ihned uloží do zařízení a kurzor skočí na dalšího nezadaného účastníka. Tlačítko Potvrdit je přišpendlené ve spodní části obrazovky a klávesnice se přizpůsobí výšce displeje iPadu (na výšku i na šířku, s respektováním lišty Safari a spodního pruhu iPadu).
+- Po klepnutí na **POTVRDIT A DALŠÍ** se výkon ihned uloží do zařízení a kurzor skočí na dalšího nezadaného účastníka. Tlačítko Potvrdit je přišpendlené ve spodní části obrazovky a rozvržení (včetně odpočtu CMT a tlačítka Hromadné stopky) se na nižších displejích iPadu zhušťuje, aby se klávesnice i tlačítka DNS / Vymazat / Potvrdit vešly bez rolování (na výšku i na šířku, s respektováním lišty Safari a spodního pruhu iPadu).
 
 #### Hromadné stopky Běhu (více kol)
 1. U disciplíny **Běh** otevřete **Hromadné stopky**. Stopky se spouští **jednou pro všechny** tlačítkem **START** (společný start) a jedny běží pro celou skupinu.

@@ -6,8 +6,8 @@
     "test_1": {
       "id": "test_1",
       "code": "čl",
-      "label": "Člunkový běh 4×10 m",
-      "shortLabel": "Člunek",
+      "label": "čl. běh 4×10 m",
+      "shortLabel": "čl. běh",
       "unitLabel": "s",
       "unit": "tenths_s",
       "direction": "lower_better",
