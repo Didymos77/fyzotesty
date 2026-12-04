@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Mail, Save, Settings, X } from 'lucide-react';
+import { HelpCircle, Mail, Save, Settings, X } from 'lucide-react';
+import type { HelpSectionId } from '../help/helpContent';
 import { emailSettingsFromSettings, isPlausibleGoogleClientId, parseRecipientList } from '../io/email';
 import type { AppSettings } from '../types/models';
 import { CertificateTemplateSection } from './CertificateTemplateSection';
@@ -8,6 +9,7 @@ interface SettingsModalProps {
   open: boolean;
   settings: AppSettings;
   onClose: () => void;
+  onOpenHelp?: (section: HelpSectionId) => void;
   onSave: (patch: Omit<AppSettings, 'id'>) => Promise<void>;
   activeSessionTitle?: string;
   onApplyToActiveSession?: (patch: {
@@ -21,6 +23,7 @@ export function SettingsModal({
   open,
   settings,
   onClose,
+  onOpenHelp,
   onSave,
   activeSessionTitle,
   onApplyToActiveSession,
@@ -108,13 +111,26 @@ export function SettingsModal({
               Nastavení útvaru, komise a tisku osvědčení
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-1">
+            {onOpenHelp && (
+              <button
+                type="button"
+                onClick={() => onOpenHelp('certificate')}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[#0f294a] hover:bg-slate-100"
+              >
+                <HelpCircle className="h-4 w-4" />
+                Nápověda
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Zavřít"
+              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <div className="space-y-4 p-6">
@@ -225,6 +241,18 @@ export function SettingsModal({
             <p className="text-xs text-slate-600">
               Adresy se ukládají jen do tohoto zařízení (a do JSON zálohy). Aplikace nikdy neodešle e-mail
               sama – odeslání vždy potvrzujete vy v aplikaci Mail.
+              {onOpenHelp && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    onClick={() => onOpenHelp('email')}
+                    className="font-semibold text-blue-700 underline"
+                  >
+                    Nápověda k e-mailu
+                  </button>
+                </>
+              )}
             </p>
             <div>
               <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-600">

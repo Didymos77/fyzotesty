@@ -4,6 +4,32 @@
 
 ---
 
+## Nápověda v aplikaci
+
+Aplikace obsahuje vlastní českou **Nápovědu** s vyhledáváním (funguje i offline), takže návod je po ruce přímo na iPadu. Otevřete ji tlačítkem **Nápověda** (ikona otazníku) na úvodní obrazovce nebo v horní liště termínu, případně odkazem **Nápověda** / **Nápověda k e-mailu** v *Nastavení útvaru*. Na úvodní obrazovce vede upozornění „Jak nainstalovat“ rovnou na sekci o instalaci.
+
+Okno má vlevo (na úzkém displeji nahoře) seznam sekcí a pole **Hledat v nápovědě** (hledá bez ohledu na diakritiku). Sekce odpovídají tomuto návodu:
+
+<!-- help-sections:start (hlídá test src/help/helpContent.test.ts; zdroj textu je src/help/helpContent.ts) -->
+- Rychlý start – kapitola 3
+- iPad: Přidat na plochu – kapitola 2 a „Přidat na plochu iPadu“
+- Offline a online – kapitola 2
+- Aktualizovat aplikaci (PWA) – kapitola 2, bod 5
+- Import: šablona a Excel – kapitola 3, „Příprava před prověrkami“ a krok 1
+- Prezence a startovní čísla – kapitola 3, krok 2
+- Terén: čl. běh, kliky, CMT – kapitola 3, krok 3
+- Běh 1 km: stopky, kola, rozběhy – kapitola 3, „Hromadné stopky Běhu“
+- Výsledky a export (PDF, tabulka) – kapitola 3, krok 4
+- Šablona osvědčení (podpis, razítko) – kapitola 1a
+- Odeslání e-mailem a potvrzení – kapitola 3, „Odeslání výstupů e-mailem“
+- Gmail (volitelné, online) – kapitola 3, „Volitelně online“
+- Záloha a soukromí – kapitola 1a, „Bezpečnost veřejného repozitáře“
+<!-- help-sections:end -->
+
+Text nápovědy je stručnější než tento dokument (krátké praktické kroky); při změně postupu upravte obojí – `src/help/helpContent.ts` a tento soubor.
+
+---
+
 ## 1. Spuštění a nasazení
 
 ### Varianta A – Připravený produkční balíček (`dist/`)
