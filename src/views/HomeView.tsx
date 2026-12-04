@@ -1,3 +1,4 @@
+import type { HelpSectionId } from '../help/helpContent';
 import { useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -46,7 +47,7 @@ interface HomeViewProps {
   onDeleteSession: (sessionId: string) => Promise<void>;
   onRestoreBackupFile: (file: File) => Promise<void>;
   onOpenSettings: () => void;
-  onOpenHelp: () => void;
+  onOpenHelp: (section?: HelpSectionId) => void;
   onToast: (text: string, tone?: 'success' | 'info' | 'warning') => void;
 }
 
@@ -181,11 +182,11 @@ export function HomeView({
 
             <button
               type="button"
-              onClick={onOpenHelp}
+              onClick={() => onOpenHelp()}
               className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-white/10 px-3.5 text-sm font-semibold hover:bg-white/20"
             >
               <HelpCircle className="h-4 w-4" />
-              iPad / Offline
+              Nápověda
             </button>
           </div>
         </div>
@@ -203,7 +204,7 @@ export function HomeView({
             </div>
             <button
               type="button"
-              onClick={onOpenHelp}
+              onClick={() => onOpenHelp('install')}
               className="h-9 shrink-0 rounded-lg bg-amber-900 px-3 text-xs font-bold text-white hover:bg-amber-800"
             >
               Jak nainstalovat

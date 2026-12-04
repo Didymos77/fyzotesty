@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { HelpInstallModal } from './components/HelpInstallModal';
+import { HelpModal } from './components/HelpModal';
+import type { HelpSectionId } from './help/helpContent';
 import { ImportModal } from './components/ImportModal';
 import {
   ParticipantEditModal,
@@ -47,6 +48,11 @@ export function App() {
   const [activeTab, setActiveTab] = useState<SessionTab>('import');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [helpSection, setHelpSection] = useState<HelpSectionId | undefined>(undefined);
+  const openHelp = (section?: HelpSectionId) => {
+    setHelpSection(section);
+    setHelpOpen(true);
+  };
   const [importOpen, setImportOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingParticipant, setEditingParticipant] = useState<Participant | null>(null);
@@ -421,7 +427,7 @@ export function App() {
           }}
           onRestoreBackupFile={handleRestoreBackup}
           onOpenSettings={() => setSettingsOpen(true)}
-          onOpenHelp={() => setHelpOpen(true)}
+          onOpenHelp={() => openHelp()}
           onToast={(t, tone) => showToast(t, tone)}
         />
       ) : (
@@ -435,7 +441,7 @@ export function App() {
               setActiveSessionId(null);
             }}
             onOpenSettings={() => setSettingsOpen(true)}
-            onOpenHelp={() => setHelpOpen(true)}
+            onOpenHelp={() => openHelp()}
             pwa={pwa}
             counts={navCounts}
           />
@@ -522,6 +528,7 @@ export function App() {
         open={settingsOpen}
         settings={settings}
         onClose={() => setSettingsOpen(false)}
+        onOpenHelp={openHelp}
         onSave={async (patch) => {
           await saveSettings(patch);
           showToast('Výchozí nastavení útvaru a komise uloženo.');
@@ -536,7 +543,12 @@ export function App() {
         }
       />
 
-      <HelpInstallModal open={helpOpen} onClose={() => setHelpOpen(false)} pwa={pwa} />
+      <HelpModal
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        pwa={pwa}
+        initialSection={helpSection}
+      />
 
       <ImportModal
         open={importOpen}

@@ -132,8 +132,9 @@ export function TopBar({
           </button>
           <button
             type="button"
-            onClick={onOpenHelp}
-            aria-label="Nápověda k offline režimu a iPadu"
+            onClick={() => onOpenHelp()}
+            title="Nápověda"
+            aria-label="Nápověda"
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
           >
             <HelpCircle className="h-5 w-5" />
