@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { detectGender } from './gender';
 import {
   calculateDisciplinePoints,
+  elapsedMsToShuttleTenths,
   evaluateParticipant,
+  formatShuttleTenths,
   parseLegacyRunMss,
   parseRunInput,
   parseShuttleInput,
@@ -230,6 +232,18 @@ describe('input parsers, EDATE validity, and Czech gender detection', () => {
     expect(parseLegacyRunMss(4.1)).toBe(250);
     expect(parseLegacyRunMss(5)).toBe(300);
     expect(parseLegacyRunMss(4.08)).toBe(248);
+  });
+
+  it('rounds stopwatch ms to shuttle tenthsSec (one decimal / ZPPP)', () => {
+    expect(elapsedMsToShuttleTenths(0)).toBe(0);
+    expect(elapsedMsToShuttleTenths(-5)).toBe(0);
+    expect(elapsedMsToShuttleTenths(Number.NaN)).toBe(0);
+    expect(elapsedMsToShuttleTenths(10_800)).toBe(108);
+    expect(elapsedMsToShuttleTenths(10_849)).toBe(108);
+    expect(elapsedMsToShuttleTenths(10_850)).toBe(109);
+    expect(elapsedMsToShuttleTenths(9_400)).toBe(94);
+    expect(elapsedMsToShuttleTenths(50)).toBe(1); // 0,05 s → 0,1 s
+    expect(formatShuttleTenths(elapsedMsToShuttleTenths(10_800))).toBe('10,8');
   });
 
   it('computes +18 months EDATE clamping end-of-month correctly', () => {
