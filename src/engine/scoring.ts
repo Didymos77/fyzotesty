@@ -82,6 +82,15 @@ export function formatShuttleTenths(tenthsSec: number): string {
   return `${whole},${tenths}`;
 }
 
+/**
+ * Convert wall-clock elapsed milliseconds to shuttle `tenthsSec` (ZPPP tables: one decimal place).
+ * e.g. 10 849 ms → 108 (10,8 s); 10 850 ms → 109 (10,9 s).
+ */
+export function elapsedMsToShuttleTenths(elapsedMs: number): number {
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0;
+  return Math.round(elapsedMs / 100);
+}
+
 export function formatRunSeconds(totalSec: number): string {
   const mins = Math.floor(totalSec / 60);
   const secs = totalSec % 60;

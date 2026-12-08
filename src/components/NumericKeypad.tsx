@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   calculateDisciplinePoints,
+  elapsedMsToShuttleTenths,
   formatRunSeconds,
   formatShuttleTenths,
   parseRepsInput,
@@ -65,9 +66,29 @@ export function NumericKeypad({
   const cmtLastShownRef = useRef(CMT_TOTAL_SECONDS);
   const cmtRemainingMsRef = useRef(CMT_TOTAL_SECONDS * 1000);
 
-  // Sync buffer whenever active participant or discipline changes
+  // Individual shuttle (čl. běh) stopwatch for the currently selected athlete — wall-clock Date.now().
+  const [shuttleRunning, setShuttleRunning] = useState(false);
+  const [shuttleTenths, setShuttleTenths] = useState(0);
+  const shuttleBaseMsRef = useRef(0);
+  const shuttleStartedAtRef = useRef<number | null>(null);
+
+  const resetShuttleStopwatch = () => {
+    setShuttleRunning(false);
+    shuttleBaseMsRef.current = 0;
+    shuttleStartedAtRef.current = null;
+    setShuttleTenths(0);
+  };
+
+  const shuttleElapsedMs = (nowEpochMs: number): number => {
+    const started = shuttleStartedAtRef.current;
+    if (started === null) return shuttleBaseMsRef.current;
+    return Math.max(0, shuttleBaseMsRef.current + (nowEpochMs - started));
+  };
+
+  // Sync buffer whenever active participant or discipline changes; reset per-athlete shuttle timer.
   useEffect(() => {
     setBuffer(getInitialBuffer(disciplineId, participant));
+    resetShuttleStopwatch();
   }, [participant.id, disciplineId, participant.updatedAt]);
 
   // CMT 2-minute countdown driven by the wall clock (Date.now), so a sleeping iPad cannot slow it down.
@@ -103,11 +124,48 @@ export function NumericKeypad({
     };
   }, [cmtRunning]);
 
+  // Shuttle stopwatch ticks from Date.now anchors (same idea as CMT / hromadné stopky).
+  useEffect(() => {
+    if (!shuttleRunning || disciplineId !== 'test_1') return;
+    const tick = () => {
+      setShuttleTenths(elapsedMsToShuttleTenths(shuttleElapsedMs(Date.now())));
+    };
+    tick();
+    const id = window.setInterval(tick, 50);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [shuttleRunning, disciplineId]);
+
   const resetCmt = () => {
     setCmtRunning(false);
     cmtRemainingMsRef.current = CMT_TOTAL_SECONDS * 1000;
     cmtLastShownRef.current = CMT_TOTAL_SECONDS;
     setCmtSecondsLeft(CMT_TOTAL_SECONDS);
+  };
+
+  const startShuttleStopwatch = () => {
+    if (shuttleStartedAtRef.current !== null) return;
+    shuttleStartedAtRef.current = Date.now();
+    setShuttleRunning(true);
+    playBeep(880, 100, 0.22);
+  };
+
+  /** Stop measuring and write rounded tenths into the keypad buffer for this athlete. */
+  const stopShuttleStopwatch = () => {
+    const now = Date.now();
+    const elapsed = shuttleElapsedMs(now);
+    shuttleBaseMsRef.current = elapsed;
+    shuttleStartedAtRef.current = null;
+    setShuttleRunning(false);
+    const tenths = elapsedMsToShuttleTenths(elapsed);
+    setShuttleTenths(tenths);
+    if (tenths > 0) {
+      setBuffer(formatShuttleTenths(tenths));
+      playBeep(660, 120, 0.22);
+    }
   };
 
   const parseCurrent = (): number | null => {
@@ -239,6 +297,7 @@ export function NumericKeypad({
       : disciplineId === 'test_5'
         ? { label: ':', value: ':' }
         : { label: '+1', value: '+1' };
+  const plusOneOnRight = specialKey.value === '+1';
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 [@media(max-height:820px)]:gap-1.5">
@@ -292,6 +351,57 @@ export function NumericKeypad({
         </div>
 
         {/* Discipline-specific quick helpers */}
+        {disciplineId === 'test_1' && (
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200 pt-3 [@media(max-height:820px)]:mt-1.5 [@media(max-height:820px)]:pt-1.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <Timer className="h-5 w-5 shrink-0 text-emerald-700" />
+              <span className="text-xs font-bold uppercase text-slate-600">
+                <span className="[@media(max-height:820px)]:hidden">Stopky označeného</span>
+                <span className="hidden [@media(max-height:820px)]:inline">Stopky</span>
+              </span>
+              <span
+                className={`rounded-lg px-2.5 py-1 text-lg [@media(max-height:820px)]:py-0 font-black tabular-nums ${
+                  shuttleRunning
+                    ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                    : 'bg-white text-slate-900 border border-slate-200'
+                }`}
+                aria-live="polite"
+              >
+                {formatShuttleTenths(shuttleTenths)} s
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {shuttleRunning ? (
+                <button
+                  type="button"
+                  onClick={stopShuttleStopwatch}
+                  className="inline-flex h-10 [@media(max-height:820px)]:h-9 items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 text-sm font-bold text-white hover:bg-amber-700 active:scale-95 transition"
+                >
+                  <Pause className="h-4 w-4" />
+                  Stop
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={startShuttleStopwatch}
+                  className="inline-flex h-10 [@media(max-height:820px)]:h-9 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 text-sm font-bold text-white hover:bg-emerald-800 active:scale-95 transition"
+                >
+                  <Play className="h-4 w-4" />
+                  {shuttleTenths > 0 ? 'Pokračovat' : 'Start'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={resetShuttleStopwatch}
+                className="inline-flex h-10 w-10 [@media(max-height:820px)]:h-9 [@media(max-height:820px)]:w-9 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                title="Vynulovat stopky čl. běhu"
+              >
+                <RotateCcw className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {disciplineId === 'test_4' && (
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200 pt-3 [@media(max-height:820px)]:mt-1.5 [@media(max-height:820px)]:pt-1.5">
             <div className="flex items-center gap-2">
@@ -365,26 +475,25 @@ export function NumericKeypad({
           </button>
         ))}
 
-        <button
-          type="button"
-          onClick={() => {
-            if (specialKey.value === '+1') handleIncrementRep();
-            else appendKey(specialKey.value);
-          }}
-          className={`h-full rounded-xl border text-xl font-bold shadow-xs active:scale-95 transition ${
-            specialKey.value === '+1'
-              ? 'border-blue-300 bg-blue-50 text-blue-900 hover:bg-blue-100'
-              : 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200'
-          }`}
-        >
-          {specialKey.value === '+1' ? (
-            <span className="inline-flex items-center gap-1">
-              <Plus className="h-5 w-5" /> 1
-            </span>
-          ) : (
-            specialKey.label
-          )}
-        </button>
+        {/* Bottom row: for kliky/CMT put +1 on the right edge (thumb); otherwise special key stays left. */}
+        {plusOneOnRight ? (
+          <button
+            type="button"
+            onClick={handleBackspace}
+            aria-label="Smazat poslední znak"
+            className="flex h-full items-center justify-center rounded-xl border border-slate-300 bg-slate-100 text-slate-800 shadow-xs hover:bg-slate-200 active:scale-95 transition"
+          >
+            <Delete className="h-6 w-6" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => appendKey(specialKey.value)}
+            className="h-full rounded-xl border border-slate-300 bg-slate-100 text-xl font-bold text-slate-800 shadow-xs hover:bg-slate-200 active:scale-95 transition"
+          >
+            {specialKey.label}
+          </button>
+        )}
 
         <button
           type="button"
@@ -394,14 +503,26 @@ export function NumericKeypad({
           0
         </button>
 
-        <button
-          type="button"
-          onClick={handleBackspace}
-          aria-label="Smazat poslední znak"
-          className="flex h-full items-center justify-center rounded-xl border border-slate-300 bg-slate-100 text-slate-800 shadow-xs hover:bg-slate-200 active:scale-95 transition"
-        >
-          <Delete className="h-6 w-6" />
-        </button>
+        {plusOneOnRight ? (
+          <button
+            type="button"
+            onClick={handleIncrementRep}
+            className="h-full rounded-xl border border-blue-300 bg-blue-50 text-xl font-bold text-blue-900 shadow-xs hover:bg-blue-100 active:scale-95 transition"
+          >
+            <span className="inline-flex items-center gap-1">
+              <Plus className="h-5 w-5" /> 1
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleBackspace}
+            aria-label="Smazat poslední znak"
+            className="flex h-full items-center justify-center rounded-xl border border-slate-300 bg-slate-100 text-slate-800 shadow-xs hover:bg-slate-200 active:scale-95 transition"
+          >
+            <Delete className="h-6 w-6" />
+          </button>
+        )}
       </div>
 
      </div>

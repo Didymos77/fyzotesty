@@ -198,8 +198,23 @@ export const HELP_SECTIONS: HelpSection[] = [
   {
     id: 'field',
     title: 'Terén: čl. běh, kliky, CMT',
-    summary: 'Zadávání výkonů vlastní klávesnicí; CMT odpočet s pípáním.',
-    keywords: ['terén', 'člunkový', 'čl. běh', 'kliky', 'cmt', 'pípání', 'odpočet', 'klávesnice', 'potvrdit', 'dns', 'skupina 3', 'skupina 4'],
+    summary: 'Zadávání výkonů vlastní klávesnicí; stopky čl. běhu; CMT odpočet s pípáním.',
+    keywords: [
+      'terén',
+      'člunkový',
+      'čl. běh',
+      'stopky',
+      'kliky',
+      'cmt',
+      'pípání',
+      'odpočet',
+      'klávesnice',
+      '+1',
+      'potvrdit',
+      'dns',
+      'skupina 3',
+      'skupina 4',
+    ],
     blocks: [
       {
         heading: 'Základ',
@@ -212,17 +227,22 @@ export const HELP_SECTIONS: HelpSection[] = [
       },
       {
         heading: 'Čl. běh',
-        bullets: ['Zadejte např. `107` → vyhodnotí se jako **10,7 s** (lze i s čárkou nebo tečkou).'],
+        bullets: [
+          'Zadejte např. `107` → vyhodnotí se jako **10,7 s** (lze i s čárkou nebo tečkou).',
+          'Nebo použijte **stopky označeného** uchazeče: **Start** / **Stop** – naměřený čas se zaokrouhlí na **1 desetinu** (podle ZPPP) a zapíše do pole výkonu. (Oddělené od hromadných stopek 1 km.)',
+        ],
       },
       {
         heading: 'Kliky',
-        bullets: ['Zadejte počet kliků; skupiny 3 a 4 se přeskakují.'],
+        bullets: [
+          'Zadejte počet kliků nebo klepejte **+1** (vpravo u okraje, vhodné pro palec na tabletu); skupiny 3 a 4 se přeskakují.',
+        ],
       },
       {
         heading: 'CMT (2 min)',
         steps: [
           'Spusťte vestavěný **odpočet 2:00** (počítá se podle systémových hodin, uspání iPadu ho nezpomalí).',
-          'Počet opakování zapisujte tlačítkem **+1**.',
+          'Počet opakování zapisujte tlačítkem **+1** vpravo u okraje klávesnice.',
           'Odpočet **dvakrát krátce pípne** při zbývající **1:00, 0:30 a 0:15** a signálem na konci.',
         ],
       },
