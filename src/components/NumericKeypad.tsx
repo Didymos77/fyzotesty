@@ -21,7 +21,15 @@ import {
   SCORING_CONFIG,
 } from '../engine/scoring';
 import type { DisciplineId, GroupCode, Participant } from '../types/models';
-import { isCountdownMilestone, playBeep, playCountdownMilestone, playTimerFinishChime } from '../utils/audio';
+import {
+  isCountdownFinalTick,
+  isCountdownMilestone,
+  playBeep,
+  playCountdownFinalTick,
+  playCountdownMilestone,
+  playTimerFinishChime,
+  unlockAudio,
+} from '../utils/audio';
 
 interface NumericKeypadProps {
   disciplineId: DisciplineId;
@@ -103,6 +111,7 @@ export function NumericKeypad({
       const remaining = Math.ceil(remainingMs / 1000);
       if (remaining === cmtLastShownRef.current) return;
       cmtLastShownRef.current = remaining;
+      // Audio must stay outside setState updaters (Safari + React batching).
       setCmtSecondsLeft(remaining);
       if (remaining <= 0) {
         cmtRemainingMsRef.current = 0;
@@ -110,8 +119,8 @@ export function NumericKeypad({
         playTimerFinishChime();
       } else if (isCountdownMilestone(remaining)) {
         playCountdownMilestone();
-      } else if (remaining === 10 || remaining === 3 || remaining === 2 || remaining === 1) {
-        playBeep(700, 90, 0.2);
+      } else if (isCountdownFinalTick(remaining)) {
+        playCountdownFinalTick();
       }
     };
 
@@ -148,6 +157,7 @@ export function NumericKeypad({
 
   const startShuttleStopwatch = () => {
     if (shuttleStartedAtRef.current !== null) return;
+    void unlockAudio();
     shuttleStartedAtRef.current = Date.now();
     setShuttleRunning(true);
     playBeep(880, 100, 0.22);
@@ -421,6 +431,8 @@ export function NumericKeypad({
               <button
                 type="button"
                 onClick={() => {
+                  // Unlock AudioContext on the Start gesture so later timer beeps work on iPad Safari.
+                  void unlockAudio();
                   if (cmtSecondsLeft === 0) resetCmt();
                   playBeep(880, 120, 0.25);
                   setCmtRunning((r) => !r);

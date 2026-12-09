@@ -241,9 +241,9 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         heading: 'CMT (2 min)',
         steps: [
-          'Spusťte vestavěný **odpočet 2:00** (počítá se podle systémových hodin, uspání iPadu ho nezpomalí).',
+          'Spusťte vestavěný **odpočet 2:00** (počítá se podle systémových hodin, uspání iPadu ho nezpomalí). Klepnutí na **Start** odemkne zvuk i na iPadu Safari.',
           'Počet opakování zapisujte tlačítkem **+1** vpravo u okraje klávesnice.',
-          'Odpočet **dvakrát krátce pípne** při zbývající **1:00, 0:30 a 0:15** a signálem na konci.',
+          'Odpočet **dvakrát krátce pípne** při zbývající **1:00, 0:30 a 0:15**; od **0:05** pípne každou sekundu (5…1) a na konci zazní závěrečný signál.',
         ],
       },
       {
@@ -262,8 +262,8 @@ export const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'U disciplíny **Běh** otevřete **Hromadné stopky** a klepněte na **START** – jedny stopky běží pro celou skupinu.',
           'Nastavte **počet kol** (1–30) tlačítky − / + nebo rychle **3 / 10 / 11**. Změna je možná i za běhu.',
-          'Při každém průchodu klepněte na **startovní číslo** (kartu) běžce – zapíše se kolo (např. 2/3). Omylem zapsané kolo vrátí tlačítko **Kolo** (↩) na kartě.',
-          'Při vstupu do **posledního kola** se objeví červené upozornění a zazní dvojité pípnutí.',
+          'Při každém průchodu klepněte na **startovní číslo** (kartu) běžce – zapíše se kolo (např. 2/3). Klepnutí potvrdí krátké pípnutí (a vibrace, pokud zařízení umí). Omylem zapsané kolo vrátí tlačítko **Kolo** (↩) na kartě.',
+          'Při vstupu do **posledního kola** karta zčervená se štítkem „Poslední kolo“ a zazní dvojité pípnutí (bez posunu ostatních karet).',
           'Klepnutí na číslo v posledním kole je **cíl** – čas se automaticky zapíše ze společných stopek. Lze vrátit tlačítkem **Zrušit**.',
         ],
       },
