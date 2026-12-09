@@ -54,8 +54,8 @@ import {
 import type { Participant } from '../types/models';
 import {
   feedbackLapTap,
-  playBeep,
   playFinalLapCue,
+  unlockAndBeep,
   unlockAudio,
   vibrateTap,
 } from '../utils/audio';
@@ -226,9 +226,8 @@ export function GroupStopwatchModal({
   const viewProgress = heatProgress(runners, assignments, heatView);
 
   const handleToggleRun = () => {
-    // Unlock AudioContext on Start/Pokračovat so lap beeps work on iPad Safari.
-    void unlockAudio();
-    playBeep(running ? 620 : 980, 140, 0.25);
+    // Unlock + priming beep on Start/Pauza so later lap taps can play on iPad Safari.
+    unlockAndBeep(running ? 620 : 980, 140, 0.32);
     setSnapshot((prev) =>
       isStopwatchRunning(prev) ? pauseStopwatch(prev, Date.now()) : startStopwatch(prev, Date.now()),
     );
@@ -274,17 +273,18 @@ export function GroupStopwatchModal({
     if (tapElapsedMs <= 0) return;
     const result = registerLapTap(laps[p.id], lapCount, tapElapsedMs);
     if (result.kind === 'ignored') return;
-    // Feedback outside setState so iPad Safari actually plays the click.
+    // Feedback outside setState; unlock on this tap gesture (iOS has no reliable vibrate).
     setLaps((prev) => ({ ...prev, [p.id]: result.state }));
     if (result.kind === 'lap') {
       feedbackLapTap();
     } else if (result.kind === 'final_lap') {
       // No global banner (it shifted the bib grid). Cue stays on the runner card + beeps.
       vibrateTap();
+      void unlockAudio();
       playFinalLapCue();
     } else {
       vibrateTap();
-      playBeep(1100, 80, 0.2);
+      unlockAndBeep(1100, 90, 0.3);
       await onRecordFinish(p.id, Math.max(1, Math.floor(tapElapsedMs / 1000)));
     }
   };
