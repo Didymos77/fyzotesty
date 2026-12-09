@@ -17,16 +17,21 @@ import { db, getCertificateTemplate, sortParticipantsForField } from '../db/data
 import { CERTIFICATE_TEMPLATE_ID } from '../types/models';
 import { evaluateParticipant } from '../engine/scoring';
 import {
+  assignPdfToWindow,
   certificateFileName,
+  createPdfObjectUrl,
   deliverFile,
+  deliverFiles,
   exportSessionJsonBackup,
+  generateBasicExportPdfs,
   generateCompleteSessionZip,
   generateIndividualCertificatesZip,
   generateSummaryCsv,
   generateSummaryXlsx,
-  openPdfPreviewInTab,
+  openBlankPreviewTab,
 } from '../io/exporter';
 import { EmailExportDialog } from '../components/EmailExportDialog';
+import { PdfPreviewModal } from '../components/PdfPreviewModal';
 import { emailSettingsFromSettings, combineRecipients } from '../io/email';
 import {
   buildEmailAttachments,
@@ -68,6 +73,11 @@ export function ResultsExportView({
   const [bulkScope, setBulkScope] = useState<BulkScope>('evaluated');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<{
+    url: string;
+    title: string;
+    fileName: string;
+  } | null>(null);
   const [emailDialog, setEmailDialog] = useState<{
     kind: EmailExportKind;
     single?: { participant: Participant; index: number };
@@ -144,20 +154,64 @@ export function ResultsExportView({
     );
   };
 
+  const closePdfPreview = () => {
+    setPdfPreview((prev) => {
+      if (prev?.url) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+  };
+
+  const showPdfPreview = (
+    bytes: Uint8Array,
+    title: string,
+    fileName: string,
+    blankTab: Window | null,
+  ) => {
+    if (assignPdfToWindow(blankTab, bytes)) {
+      onToast(`${title} otevřen v novém okně.`);
+      return;
+    }
+    // iPad PWA / blocked popup: in-app overlay (window.open after async never works).
+    try {
+      blankTab?.close();
+    } catch {
+      // ignore
+    }
+    const url = createPdfObjectUrl(bytes);
+    setPdfPreview((prev) => {
+      if (prev?.url) URL.revokeObjectURL(prev.url);
+      return { url, title, fileName };
+    });
+    onToast(`${title} otevřen v aplikaci.`);
+  };
+
   const handleBulkPdf = (previewOnly: boolean) => {
     if (targetParticipantsForBulk.length === 0) {
       onToast('Pro zvolený rozsah nejsou žádní účastníci.', 'warning');
       return;
     }
+    // Open blank tab during the click gesture (before await) — required for desktop Safari.
+    const blankTab = previewOnly ? openBlankPreviewTab() : null;
     void runAction('Generuji hromadné PDF osvědčení…', async () => {
-      if (!(await confirmWithoutTemplate())) return;
+      if (!(await confirmWithoutTemplate())) {
+        try {
+          blankTab?.close();
+        } catch {
+          // ignore
+        }
+        return;
+      }
       const bytes = await generateCertificatesPdf(targetParticipantsForBulk, session, {
         printTotalInHeader: settings.printTotalInHeader,
         template: await getCertificateTemplate(),
       });
       if (previewOnly) {
-        openPdfPreviewInTab(bytes);
-        onToast(`Otevřen náhled PDF (${targetParticipantsForBulk.length} stran).`);
+        showPdfPreview(
+          bytes,
+          `Náhled osvědčení (${targetParticipantsForBulk.length} stran)`,
+          `${datePrefix}_osvedceni_hromadne.pdf`,
+          blankTab,
+        );
       } else {
         await deliverFile(
           bytes,
@@ -173,16 +227,25 @@ export function ResultsExportView({
   };
 
   const handleSinglePdf = (p: Participant, idx: number, previewOnly: boolean) => {
+    const blankTab = previewOnly ? openBlankPreviewTab() : null;
     void runAction(`Generuji osvědčení pro ${p.lastName}…`, async () => {
-      if (!(await confirmWithoutTemplate())) return;
+      if (!(await confirmWithoutTemplate())) {
+        try {
+          blankTab?.close();
+        } catch {
+          // ignore
+        }
+        return;
+      }
       const bytes = await generateSingleCertificatePdf(p, session, {
         printTotalInHeader: settings.printTotalInHeader,
         template: await getCertificateTemplate(),
       });
+      const fileName = certificateFileName(p, idx);
       if (previewOnly) {
-        openPdfPreviewInTab(bytes);
+        showPdfPreview(bytes, `Náhled: ${p.lastName} ${p.firstName}`, fileName, blankTab);
       } else {
-        await deliverFile(bytes, certificateFileName(p, idx), 'application/pdf', true);
+        await deliverFile(bytes, fileName, 'application/pdf', true);
         onToast(`Osvědčení PDF pro ${p.lastName} ${p.firstName} připraveno.`);
       }
     });
@@ -234,14 +297,60 @@ export function ResultsExportView({
   };
 
   const handleSummaryPdf = (previewOnly: boolean) => {
+    const blankTab = previewOnly ? openBlankPreviewTab() : null;
     void runAction('Generuji souhrnné PDF A4 na šířku…', async () => {
       const bytes = await generateSummaryPdf(ordered, session);
       if (previewOnly) {
-        openPdfPreviewInTab(bytes);
+        showPdfPreview(
+          bytes,
+          'Náhled souhrnné výsledkové listiny',
+          `${datePrefix}_vysledky.pdf`,
+          blankTab,
+        );
       } else {
         await deliverFile(bytes, `${datePrefix}_vysledky.pdf`, 'application/pdf', true);
         onToast('Souhrnná výsledková listina PDF připravena.');
       }
+    });
+  };
+
+  const handleBasicExport = () => {
+    if (ordered.length === 0) {
+      onToast('Nejsou žádní účastníci k exportu.', 'warning');
+      return;
+    }
+    if (targetParticipantsForBulk.length === 0) {
+      onToast('Pro zvolený rozsah osvědčení nejsou žádní účastníci.', 'warning');
+      return;
+    }
+    void runAction('Připravuji Export základ (2× PDF)…', async () => {
+      if (!(await confirmWithoutTemplate())) return;
+      const basic = await generateBasicExportPdfs(
+        ordered,
+        targetParticipantsForBulk,
+        session,
+        settings.printTotalInHeader,
+        undefined,
+        await getCertificateTemplate(),
+      );
+      await deliverFiles(
+        [
+          {
+            bytes: basic.summaryPdf,
+            fileName: basic.summaryFileName,
+            mimeType: 'application/pdf',
+          },
+          {
+            bytes: basic.certificatesPdf,
+            fileName: basic.certificatesFileName,
+            mimeType: 'application/pdf',
+          },
+        ],
+        true,
+      );
+      onToast(
+        `Export základ připraven: souhrnná tabulka PDF + hromadné osvědčení (${targetParticipantsForBulk.length} stran).`,
+      );
     });
   };
 
@@ -515,6 +624,16 @@ export function ResultsExportView({
             </button>
             <button
               type="button"
+              disabled={!!busyLabel || ordered.length === 0}
+              onClick={handleBasicExport}
+              title="Souhrnná tabulka PDF + jedno hromadné PDF osvědčení (bez ZIP)"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-emerald-600 bg-white px-4 text-xs font-bold text-emerald-900 hover:bg-emerald-50 disabled:opacity-40 active:scale-95 transition"
+            >
+              <FileText className="h-4 w-4" />
+              Export základ
+            </button>
+            <button
+              type="button"
               disabled={!!busyLabel}
               onClick={handleJsonBackup}
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
@@ -577,6 +696,16 @@ export function ResultsExportView({
         onOpenSettings={onOpenSettings}
         onToast={onToast}
       />
+
+      {pdfPreview && (
+        <PdfPreviewModal
+          url={pdfPreview.url}
+          title={pdfPreview.title}
+          fileName={pdfPreview.fileName}
+          onClose={closePdfPreview}
+          onToast={onToast}
+        />
+      )}
 
       {/* Full Results Table */}
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">

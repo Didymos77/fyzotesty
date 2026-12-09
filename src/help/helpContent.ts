@@ -307,6 +307,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'Zvolte rozsah: **Všichni / Jen Splnil(a) / Ruční výběr**.',
           'Vytvořte jednotlivé osvědčení, hromadné PDF, nebo jednotlivá PDF v **ZIPu**.',
+          '**Náhled PDF** nejdřív vygeneruje soubor a zobrazí ho (na iPadu / PWA přímo v aplikaci; v prohlížeči často v novém okně). Z náhledu lze **Uložit / Sdílet**.',
           'Volitelně zapněte celkový počet bodů vpravo nahoře (Nastavení).',
         ],
       },
@@ -314,7 +315,8 @@ export const HELP_SECTIONS: HelpSection[] = [
         heading: 'Souhrnná tabulka',
         bullets: [
           'Excel (`.xlsx`), CSV (UTF-8), tiskové PDF (A4 na šířku).',
-          '**Exportovat vše (ZIP)** včetně kompletní JSON zálohy.',
+          '**Export základ** – jen dvě PDF: souhrnná tabulka + jedno hromadné osvědčení (rozsah jako u hromadného PDF). Bez ZIP.',
+          '**Exportovat vše (ZIP)** – kompletní balíček včetně jednotlivých PDF a JSON zálohy.',
         ],
       },
       {
