@@ -5,6 +5,7 @@ import {
   COUNTDOWN_MILESTONES_SEC,
   isCountdownFinalTick,
   isCountdownMilestone,
+  unlockAndBeep,
   unlockAudio,
 } from './audio';
 
@@ -85,5 +86,65 @@ describe('unlockAudio on iOS-like suspended context', () => {
     expect(start).toHaveBeenCalled(); // silent buffer priming in the gesture path
     expect(ready).toBe(fakeCtx);
     expect(fakeCtx.state).toBe('running');
+  });
+
+  it('unlockAndBeep plays synchronously when context is already running (every lap tap)', async () => {
+    const oscStart = vi.fn();
+    const oscStop = vi.fn();
+    let state: AudioContextState = 'suspended';
+    const resume = vi.fn(async () => {
+      state = 'running';
+    });
+
+    const fakeCtx = {
+      get state() {
+        return state;
+      },
+      sampleRate: 44100,
+      currentTime: 1,
+      resume,
+      createBuffer: () => ({ getChannelData: () => new Float32Array(1) }),
+      createBufferSource: () => ({
+        buffer: null,
+        connect: vi.fn(),
+        start: vi.fn(),
+      }),
+      createOscillator: () => ({
+        type: 'sine',
+        frequency: { value: 0 },
+        connect: vi.fn(),
+        start: oscStart,
+        stop: oscStop,
+      }),
+      createGain: () => ({
+        gain: {
+          setValueAtTime: vi.fn(),
+          linearRampToValueAtTime: vi.fn(),
+          exponentialRampToValueAtTime: vi.fn(),
+        },
+        connect: vi.fn(),
+      }),
+      destination: {},
+    };
+
+    const AudioContextMock = vi.fn(function AudioContext(this: unknown) {
+      return fakeCtx;
+    });
+
+    vi.stubGlobal('window', {
+      AudioContext: AudioContextMock,
+      webkitAudioContext: undefined,
+      setTimeout,
+    });
+    vi.stubGlobal('AudioContext', AudioContextMock);
+
+    await unlockAudio();
+    oscStart.mockClear();
+    oscStop.mockClear();
+
+    unlockAndBeep(980, 90, 0.34);
+    // Already primed + running → tone must start on this call stack (not only after setTimeout).
+    expect(oscStart).toHaveBeenCalled();
+    expect(oscStop).toHaveBeenCalled();
   });
 });
