@@ -129,7 +129,7 @@ Aplikace používá relativní `base: './'`, takže funguje na podadrese `/fyzot
 
 ### Krok 4 – Výsledky & Export
 - Přehled bodů, splnění minima v jednotlivých disciplínách (červené zvýraznění pod 4 b.), splnění na výjimku **2C** (modrý štítek) a platnosti osvědčení (`+18 měsíců` jen při splnění; při nesplnění zůstává prázdná).
-- **Osvědčení PDF (A4 na výšku):** s nahranou šablonou (podpis a razítko, viz sekce 1a) se hodnoty doplní do šablony; bez šablony aplikace upozorní a vytiskne formulář bez podpisu a razítka (volné místo pro fyzický podpis a razítko komise); volitelný slabý součet bodů vpravo nahoře v záhlaví, možnost hromadného PDF (všichni / jen Splnil(a) / ruční výběr) i jednotlivých PDF v ZIPu.
+- **Osvědčení PDF (A4 na výšku):** s nahranou šablonou (podpis a razítko, viz sekce 1a) se hodnoty doplní do šablony; bez šablony aplikace upozorní a vytiskne formulář bez podpisu a razítka (volné místo pro fyzický podpis a razítko komise); volitelný slabý součet bodů vpravo nahoře v záhlaví, možnost hromadného PDF (všichni / jen Splnil(a) / ruční výběr) i jednotlivých PDF v ZIPu. Tlačítko **Náhled PDF** soubor jen zobrazí ke kontrole (na iPadu / PWA v okně aplikace, protože nová záložka tam často nejde; v desktopovém prohlížeči obvykle nové okno) – uložení/sdílení je oddělené tlačítko.
 - **Souhrnný export:** Excel (`.xlsx`), CSV (UTF-8 BOM), tiskové PDF (A4 na šířku) a **Exportovat vše (ZIP)** včetně kompletní JSON zálohy.
 
 ### Odeslání výstupů e-mailem

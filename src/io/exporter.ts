@@ -261,9 +261,66 @@ export async function deliverFile(
   return 'downloaded';
 }
 
-export function openPdfPreviewInTab(bytes: Uint8Array): void {
+export function createPdfObjectUrl(bytes: Uint8Array): string {
   const blob = new Blob([bytes as unknown as BlobPart], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank', 'noopener');
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return URL.createObjectURL(blob);
+}
+
+/** True in installed PWA / home-screen mode where new tabs usually do not exist. */
+export function isStandaloneDisplay(): boolean {
+  if (typeof window === 'undefined') return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  if (nav.standalone) return true;
+  return window.matchMedia?.('(display-mode: standalone)')?.matches === true;
+}
+
+/**
+ * Open a blank tab synchronously during the user gesture.
+ * Returns null when blocked (common on iPad PWA / after async work).
+ */
+export function openBlankPreviewTab(): Window | null {
+  if (typeof window === 'undefined' || isStandaloneDisplay()) return null;
+  try {
+    const win = window.open('about:blank', '_blank');
+    return win && !win.closed ? win : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Navigate a previously opened blank tab to the PDF blob. */
+export function assignPdfToWindow(win: Window | null, bytes: Uint8Array): boolean {
+  if (!win || win.closed) return false;
+  try {
+    const url = createPdfObjectUrl(bytes);
+    win.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 120_000);
+    return true;
+  } catch {
+    try {
+      win.close();
+    } catch {
+      // ignore
+    }
+    return false;
+  }
+}
+
+/**
+ * Legacy helper: try a new tab. Prefer openBlankPreviewTab() before async work,
+ * then assignPdfToWindow(), with an in-app overlay fallback on iPad/PWA.
+ */
+export function openPdfPreviewInTab(bytes: Uint8Array): boolean {
+  const url = createPdfObjectUrl(bytes);
+  try {
+    const win = isStandaloneDisplay() ? null : window.open(url, '_blank', 'noopener');
+    if (win && !win.closed) {
+      setTimeout(() => URL.revokeObjectURL(url), 120_000);
+      return true;
+    }
+  } catch {
+    // fall through
+  }
+  URL.revokeObjectURL(url);
+  return false;
 }
