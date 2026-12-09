@@ -295,7 +295,7 @@ export function ResultsExportView({
       if (previewOnly) {
         showPdfPreview(
           bytes,
-          'Náhled souhrnné výsledkové listiny',
+          'Náhled Tiskové A4 PDF (souhrnná tabulka)',
           `${datePrefix}_vysledky.pdf`,
           blankTab,
         );
@@ -556,7 +556,7 @@ export function ResultsExportView({
               className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40"
             >
               <Eye className="h-4 w-4" />
-              Náhled PDF
+              Náhled osvědčení
             </button>
 
             <button
@@ -601,6 +601,16 @@ export function ResultsExportView({
             >
               <FileText className="h-4 w-4" />
               Tiskové PDF (A4)
+            </button>
+            <button
+              type="button"
+              disabled={!!busyLabel || ordered.length === 0}
+              onClick={() => handleSummaryPdf(true)}
+              title="Náhled souhrnné tabulky (Tiskové A4 PDF) – bez uložení"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-40"
+            >
+              <Eye className="h-4 w-4" />
+              Náhled Tiskové A4 PDF
             </button>
           </div>
 
