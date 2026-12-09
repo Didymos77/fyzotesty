@@ -293,7 +293,21 @@ export const HELP_SECTIONS: HelpSection[] = [
     id: 'results',
     title: 'Výsledky a export (PDF, tabulka)',
     summary: 'Kontrola bodů, osvědčení PDF a souhrnné tabulky.',
-    keywords: ['výsledky', 'export', 'pdf', 'osvědčení', 'tabulka', 'xlsx', 'csv', 'zip', 'splnil', 'body', 'hromadné'],
+    keywords: [
+      'výsledky',
+      'export',
+      'pdf',
+      'osvědčení',
+      'tabulka',
+      'xlsx',
+      'csv',
+      'zip',
+      'splnil',
+      'body',
+      'hromadné',
+      'náhled',
+      'tiskové a4',
+    ],
     blocks: [
       {
         heading: 'Kontrola',
@@ -307,7 +321,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'Zvolte rozsah: **Všichni / Jen Splnil(a) / Ruční výběr**.',
           'Vytvořte jednotlivé osvědčení, hromadné PDF, nebo jednotlivá PDF v **ZIPu**.',
-          '**Náhled PDF** nejdřív vygeneruje soubor a zobrazí ho (na iPadu / PWA vykreslí stránky přímo v aplikaci; v prohlížeči často v novém okně). Z náhledu lze **Uložit / Sdílet**.',
+          '**Náhled osvědčení** nejdřív vygeneruje soubor a zobrazí ho (na iPadu / PWA vykreslí stránky přímo v aplikaci; v prohlížeči často v novém okně). Z náhledu lze **Uložit / Sdílet**.',
           'Volitelně zapněte celkový počet bodů vpravo nahoře (Nastavení).',
         ],
       },
@@ -315,6 +329,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         heading: 'Souhrnná tabulka',
         bullets: [
           'Excel (`.xlsx`), CSV (UTF-8), tiskové PDF (A4 na šířku).',
+          '**Náhled Tiskové A4 PDF** zobrazí souhrnnou tabulku ke kontrole stejně jako náhled osvědčení (pdf.js v aplikaci / nové okno v prohlížeči) – bez uložení.',
           '**Export základ** – jen dvě PDF: souhrnná tabulka + jedno hromadné osvědčení (rozsah jako u hromadného PDF). Bez ZIP.',
           '**Exportovat vše (ZIP)** – kompletní balíček včetně jednotlivých PDF a JSON zálohy.',
         ],
