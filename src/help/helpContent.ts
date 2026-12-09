@@ -86,7 +86,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         heading: 'Tipy pro iPad',
         bullets: [
           'Aplikace je navržena na výšku i na šířku; vlastní klávesnice v terénu nezakrývá obrazovku.',
-          'Zvuk nesmí být ztlumený (CMT pípání, upozornění na poslední kolo).',
+          'Zvuk nesmí být ztlumený a boční přepínač ztlumení (Silent) musí být vypnutý (CMT pípání, klepnutí na kolo). Po aktualizaci klepněte na **Aktualizovat** a znovu na **Start**.',
           'Zálohy a exporty ukládejte do aplikace **Soubory**.',
         ],
       },
@@ -241,13 +241,13 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         heading: 'CMT (2 min)',
         steps: [
-          'Spusťte vestavěný **odpočet 2:00** (počítá se podle systémových hodin, uspání iPadu ho nezpomalí). Klepnutí na **Start** odemkne zvuk i na iPadu Safari.',
+          'Spusťte vestavěný **odpočet 2:00** (počítá se podle systémových hodin, uspání iPadu ho nezpomalí). Klepnutí na **Start** (nebo první klávesu) odemkne zvuk na iPadu Safari/PWA – musíte slyšet krátké potvrzení.',
           'Počet opakování zapisujte tlačítkem **+1** vpravo u okraje klávesnice.',
           'Odpočet **dvakrát krátce pípne** při zbývající **1:00, 0:30 a 0:15**; od **0:05** pípne každou sekundu (5…1) a na konci zazní závěrečný signál.',
         ],
       },
       {
-        note: 'Pípání funguje offline, ale zvuk iPadu nesmí být ztlumený.',
+        note: 'Pípání funguje offline. Na iPadu vypněte Silent/ztlumení, zvedněte hlasitost a po aktualizaci aplikace klepněte **Aktualizovat**.',
       },
     ],
   },
@@ -262,7 +262,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'U disciplíny **Běh** otevřete **Hromadné stopky** a klepněte na **START** – jedny stopky běží pro celou skupinu.',
           'Nastavte **počet kol** (1–30) tlačítky − / + nebo rychle **3 / 10 / 11**. Změna je možná i za běhu.',
-          'Při každém průchodu klepněte na **startovní číslo** (kartu) běžce – zapíše se kolo (např. 2/3). Klepnutí potvrdí krátké pípnutí (a vibrace, pokud zařízení umí). Omylem zapsané kolo vrátí tlačítko **Kolo** (↩) na kartě.',
+          'Při každém průchodu klepněte na **startovní číslo** (kartu) běžce – zapíše se kolo (např. 2/3). Klepnutí potvrdí krátké pípnutí (vibrace na iOS často nejde – rozhodující je zvuk). Omylem zapsané kolo vrátí tlačítko **Kolo** (↩) na kartě.',
           'Při vstupu do **posledního kola** karta zčervená se štítkem „Poslední kolo“ a zazní dvojité pípnutí (bez posunu ostatních karet).',
           'Klepnutí na číslo v posledním kole je **cíl** – čas se automaticky zapíše ze společných stopek. Lze vrátit tlačítkem **Zrušit**.',
         ],

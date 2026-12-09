@@ -28,6 +28,7 @@ import {
   playCountdownFinalTick,
   playCountdownMilestone,
   playTimerFinishChime,
+  unlockAndBeep,
   unlockAudio,
 } from '../utils/audio';
 
@@ -157,10 +158,9 @@ export function NumericKeypad({
 
   const startShuttleStopwatch = () => {
     if (shuttleStartedAtRef.current !== null) return;
-    void unlockAudio();
+    unlockAndBeep(880, 100, 0.3);
     shuttleStartedAtRef.current = Date.now();
     setShuttleRunning(true);
-    playBeep(880, 100, 0.22);
   };
 
   /** Stop measuring and write rounded tenths into the keypad buffer for this athlete. */
@@ -205,6 +205,8 @@ export function NumericKeypad({
   };
 
   const appendKey = (key: string) => {
+    // First keypad tap unlocks Web Audio for later CMT timer beeps (iPad Safari).
+    void unlockAudio();
     setBuffer((prev) => {
       if (key === ',' && disciplineId === 'test_1') {
         if (prev.includes(',') || prev.includes('.')) return prev;
@@ -248,6 +250,7 @@ export function NumericKeypad({
   };
 
   const handleIncrementRep = () => {
+    void unlockAudio();
     const current = parseRepsInput(buffer) ?? 0;
     setBuffer(String(Math.min(999, current + 1)));
   };
@@ -431,10 +434,9 @@ export function NumericKeypad({
               <button
                 type="button"
                 onClick={() => {
-                  // Unlock AudioContext on the Start gesture so later timer beeps work on iPad Safari.
-                  void unlockAudio();
+                  // Unlock + priming beep on Start (iPad Safari); timer beeps then work from setInterval.
+                  unlockAndBeep(cmtRunning ? 620 : 880, 120, 0.32);
                   if (cmtSecondsLeft === 0) resetCmt();
-                  playBeep(880, 120, 0.25);
                   setCmtRunning((r) => !r);
                 }}
                 className={`inline-flex h-10 [@media(max-height:820px)]:h-9 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold text-white transition ${
@@ -464,7 +466,10 @@ export function NumericKeypad({
             </span>
             <button
               type="button"
-              onClick={onOpenGroupStopwatch}
+              onClick={() => {
+                void unlockAudio();
+                onOpenGroupStopwatch();
+              }}
               className="inline-flex h-10 [@media(max-height:820px)]:h-9 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-700 px-3.5 text-sm font-bold text-white hover:bg-indigo-800 active:scale-95 transition"
             >
               <Timer className="h-4 w-4" />
