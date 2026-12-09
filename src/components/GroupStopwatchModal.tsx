@@ -52,7 +52,13 @@ import {
   type StopwatchSnapshot,
 } from '../engine/stopwatch';
 import type { Participant } from '../types/models';
-import { playBeep } from '../utils/audio';
+import {
+  feedbackLapTap,
+  playBeep,
+  playFinalLapCue,
+  unlockAudio,
+  vibrateTap,
+} from '../utils/audio';
 
 const LAP_COUNT_STORAGE_KEY = 'fyzotesty.stopwatch.lapCount';
 
@@ -111,8 +117,6 @@ export function GroupStopwatchModal({
   snapshotRef.current = snapshot;
   const rafRef = useRef<number | null>(null);
   const [lapCount, setLapCount] = useState<number>(loadLapCount);
-  const [finalLapAlert, setFinalLapAlert] = useState<string | null>(null);
-  const alertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [heatState, setHeatState] = useState<HeatState>(() => loadHeatState(sessionId));
   const [heatView, setHeatView] = useState<HeatView>('all');
   const [onlyWithoutTime, setOnlyWithoutTime] = useState(false);
@@ -162,12 +166,6 @@ export function GroupStopwatchModal({
   const setLaps = (updater: (prev: Record<string, LapState>) => Record<string, LapState>) => {
     setSnapshot((prev) => ({ ...prev, laps: updater(prev.laps) }));
   };
-
-  useEffect(() => {
-    return () => {
-      if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
-    };
-  }, []);
 
   if (!open) return null;
 
@@ -228,6 +226,8 @@ export function GroupStopwatchModal({
   const viewProgress = heatProgress(runners, assignments, heatView);
 
   const handleToggleRun = () => {
+    // Unlock AudioContext on Start/Pokračovat so lap beeps work on iPad Safari.
+    void unlockAudio();
     playBeep(running ? 620 : 980, 140, 0.25);
     setSnapshot((prev) =>
       isStopwatchRunning(prev) ? pauseStopwatch(prev, Date.now()) : startStopwatch(prev, Date.now()),
@@ -240,7 +240,6 @@ export function GroupStopwatchModal({
     }
     setSnapshot(EMPTY_STOPWATCH);
     setElapsedMs(0);
-    setFinalLapAlert(null);
   };
 
   const handleChangeLapCount = (next: number) => {
@@ -260,15 +259,6 @@ export function GroupStopwatchModal({
     });
   };
 
-  const showFinalLapAlert = (p: Participant) => {
-    const text = `POSLEDNÍ KOLO – #${p.startNumber ?? p.order} ${p.lastName} ${p.firstName}`;
-    setFinalLapAlert(text);
-    if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
-    alertTimerRef.current = setTimeout(() => setFinalLapAlert(null), 6000);
-    playBeep(1320, 160, 0.3);
-    setTimeout(() => playBeep(1320, 160, 0.3), 240);
-  };
-
   const handleTapRunner = async (p: Participant) => {
     if (assignMode) {
       if (typeof heatView === 'number') {
@@ -284,12 +274,16 @@ export function GroupStopwatchModal({
     if (tapElapsedMs <= 0) return;
     const result = registerLapTap(laps[p.id], lapCount, tapElapsedMs);
     if (result.kind === 'ignored') return;
+    // Feedback outside setState so iPad Safari actually plays the click.
     setLaps((prev) => ({ ...prev, [p.id]: result.state }));
     if (result.kind === 'lap') {
-      playBeep(900, 70, 0.2);
+      feedbackLapTap();
     } else if (result.kind === 'final_lap') {
-      showFinalLapAlert(p);
+      // No global banner (it shifted the bib grid). Cue stays on the runner card + beeps.
+      vibrateTap();
+      playFinalLapCue();
     } else {
+      vibrateTap();
       playBeep(1100, 80, 0.2);
       await onRecordFinish(p.id, Math.max(1, Math.floor(tapElapsedMs / 1000)));
     }
@@ -533,18 +527,6 @@ export function GroupStopwatchModal({
         <div className="bg-slate-800/60 px-4 py-1.5 text-center text-xs text-slate-300">
           Víc skupin po sobě? Vyberte „Rozběh 1“ → „Přiřadit běžce“ a zařaďte např. čísla 1–10; pak totéž pro Rozběh 2 (11–20).
         </div>
-      )}
-
-      {finalLapAlert && (
-        <button
-          type="button"
-          onClick={() => setFinalLapAlert(null)}
-          role="alert"
-          className="flex items-center justify-center gap-3 bg-red-600 px-4 py-3.5 text-center text-xl font-black text-white animate-pulse"
-        >
-          <Flag className="h-6 w-6" />
-          {finalLapAlert}
-        </button>
       )}
 
       {/* Runner cards grid */}
