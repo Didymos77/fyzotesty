@@ -52,13 +52,7 @@ import {
   type StopwatchSnapshot,
 } from '../engine/stopwatch';
 import type { Participant } from '../types/models';
-import {
-  feedbackLapTap,
-  playFinalLapCue,
-  unlockAndBeep,
-  unlockAudio,
-  vibrateTap,
-} from '../utils/audio';
+import { feedbackRunBibTap, unlockAndBeep } from '../utils/audio';
 
 const LAP_COUNT_STORAGE_KEY = 'fyzotesty.stopwatch.lapCount';
 
@@ -273,18 +267,10 @@ export function GroupStopwatchModal({
     if (tapElapsedMs <= 0) return;
     const result = registerLapTap(laps[p.id], lapCount, tapElapsedMs);
     if (result.kind === 'ignored') return;
-    // Feedback outside setState; unlock on this tap gesture (iOS has no reliable vibrate).
+    // Feedback outside setState; unlock + beep on THIS tap gesture (every lap, not only last).
     setLaps((prev) => ({ ...prev, [p.id]: result.state }));
-    if (result.kind === 'lap') {
-      feedbackLapTap();
-    } else if (result.kind === 'final_lap') {
-      // No global banner (it shifted the bib grid). Cue stays on the runner card + beeps.
-      vibrateTap();
-      void unlockAudio();
-      playFinalLapCue();
-    } else {
-      vibrateTap();
-      unlockAndBeep(1100, 90, 0.3);
+    feedbackRunBibTap(result.kind);
+    if (result.kind === 'finish') {
       await onRecordFinish(p.id, Math.max(1, Math.floor(tapElapsedMs / 1000)));
     }
   };

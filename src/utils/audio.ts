@@ -141,11 +141,27 @@ export function playBeep(frequency = 880, durationMs = 180, volume = 0.3): void 
 /**
  * Gesture helper: unlock + confirmation beep once context is running.
  * Use on Start / lap tap so iOS hears something in the same interaction.
+ *
+ * When AudioContext is already running (unlocked on Start), schedule the tone
+ * synchronously inside the tap gesture — a deferred beep after setTimeout is
+ * often silent on iPad Safari/PWA for mid-run bib taps.
  */
 export function unlockAndBeep(frequency = 880, durationMs = 140, volume = 0.32): void {
+  try {
+    const ctx = getAudioContext();
+    if (ctx && ctx.state === 'running' && primedForPage) {
+      // Stay on the user-gesture stack (every 1 km lap / bib tap).
+      primeSilentBuffer(ctx);
+      scheduleTone(ctx, frequency, durationMs, volume);
+      return;
+    }
+  } catch {
+    // fall through to async unlock
+  }
+
   void unlockAudio().then((ctx) => {
     if (!ctx || ctx.state !== 'running') return;
-    // Short gap after the quiet priming beep so both are audible.
+    // Short gap after the quiet priming beep so both are audible on first unlock.
     window.setTimeout(() => {
       try {
         scheduleTone(ctx, frequency, durationMs, volume);
@@ -210,10 +226,31 @@ export function vibrateTap(ms = 28): void {
 /**
  * Lap / bib tap feedback: unlock Web Audio on this gesture, vibrate if possible,
  * and always try a short confirmation beep (iOS often has no vibrate).
+ * Call on every registered bib press (ordinary lap, final-lap entry, and finish).
  */
 export function feedbackLapTap(): void {
   vibrateTap();
-  unlockAndBeep(980, 70, 0.28);
+  unlockAndBeep(980, 90, 0.34);
+}
+
+/**
+ * Feedback for a registered 1 km stopwatch bib tap.
+ * Ordinary laps / finish: confirmation beep. Final-lap entry: confirmation + double cue.
+ */
+export function feedbackRunBibTap(kind: 'lap' | 'final_lap' | 'finish'): void {
+  if (kind === 'final_lap') {
+    vibrateTap();
+    // Confirmation in-gesture first (same path as ordinary laps), then distinctive cue.
+    unlockAndBeep(980, 90, 0.34);
+    window.setTimeout(() => playFinalLapCue(), 120);
+    return;
+  }
+  if (kind === 'finish') {
+    vibrateTap();
+    unlockAndBeep(1100, 100, 0.34);
+    return;
+  }
+  feedbackLapTap();
 }
 
 /** Test-only: reset module unlock state between unit tests. */
