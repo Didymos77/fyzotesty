@@ -6,6 +6,7 @@ import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Participant, TestSession } from '../types/models';
 import {
+  generateBasicExportPdfs,
   generateCompleteSessionZip,
   generateSummaryCsv,
   generateSummaryXlsx,
@@ -201,6 +202,21 @@ describe('Offline PDF, XLSX, CSV, and ZIP generation with full Czech diacritics'
     expect(entries).toContain('2026-12-01_vysledky.pdf');
     expect(entries).toContain('zaloha-terminu.json');
     expect(entries.some((e) => e.startsWith('osvedceni_jednotlive/01_Vzorova_'))).toBe(true);
+  });
+
+  it('generates Export základ as exactly two PDFs (summary + combined certificates)', async () => {
+    const basic = await generateBasicExportPdfs(
+      sampleParticipants,
+      sampleParticipants,
+      testSession,
+      true,
+    );
+    expect(basic.summaryFileName).toBe('2026-12-01_vysledky.pdf');
+    expect(basic.certificatesFileName).toBe('2026-12-01_osvedceni_hromadne.pdf');
+    expect(basic.summaryPdf[0]).toBe(0x25); // %PDF
+    expect(basic.certificatesPdf[0]).toBe(0x25);
+    expect(basic.summaryPdf.byteLength).toBeGreaterThan(500);
+    expect(basic.certificatesPdf.byteLength).toBeGreaterThan(500);
   });
 });
 

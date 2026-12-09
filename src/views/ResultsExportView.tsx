@@ -21,7 +21,9 @@ import {
   certificateFileName,
   createPdfObjectUrl,
   deliverFile,
+  deliverFiles,
   exportSessionJsonBackup,
+  generateBasicExportPdfs,
   generateCompleteSessionZip,
   generateIndividualCertificatesZip,
   generateSummaryCsv,
@@ -312,6 +314,46 @@ export function ResultsExportView({
     });
   };
 
+  const handleBasicExport = () => {
+    if (ordered.length === 0) {
+      onToast('Nejsou žádní účastníci k exportu.', 'warning');
+      return;
+    }
+    if (targetParticipantsForBulk.length === 0) {
+      onToast('Pro zvolený rozsah osvědčení nejsou žádní účastníci.', 'warning');
+      return;
+    }
+    void runAction('Připravuji Export základ (2× PDF)…', async () => {
+      if (!(await confirmWithoutTemplate())) return;
+      const basic = await generateBasicExportPdfs(
+        ordered,
+        targetParticipantsForBulk,
+        session,
+        settings.printTotalInHeader,
+        undefined,
+        await getCertificateTemplate(),
+      );
+      await deliverFiles(
+        [
+          {
+            bytes: basic.summaryPdf,
+            fileName: basic.summaryFileName,
+            mimeType: 'application/pdf',
+          },
+          {
+            bytes: basic.certificatesPdf,
+            fileName: basic.certificatesFileName,
+            mimeType: 'application/pdf',
+          },
+        ],
+        true,
+      );
+      onToast(
+        `Export základ připraven: souhrnná tabulka PDF + hromadné osvědčení (${targetParticipantsForBulk.length} stran).`,
+      );
+    });
+  };
+
   const handleCompleteZip = () => {
     void runAction('Sestavuji kompletní balíček termínu (ZIP)…', async () => {
       if (!(await confirmWithoutTemplate())) return;
@@ -579,6 +621,16 @@ export function ResultsExportView({
             >
               <Archive className="h-4 w-4" />
               Exportovat vše (ZIP)
+            </button>
+            <button
+              type="button"
+              disabled={!!busyLabel || ordered.length === 0}
+              onClick={handleBasicExport}
+              title="Souhrnná tabulka PDF + jedno hromadné PDF osvědčení (bez ZIP)"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-emerald-600 bg-white px-4 text-xs font-bold text-emerald-900 hover:bg-emerald-50 disabled:opacity-40 active:scale-95 transition"
+            >
+              <FileText className="h-4 w-4" />
+              Export základ
             </button>
             <button
               type="button"

@@ -315,7 +315,8 @@ export const HELP_SECTIONS: HelpSection[] = [
         heading: 'Souhrnná tabulka',
         bullets: [
           'Excel (`.xlsx`), CSV (UTF-8), tiskové PDF (A4 na šířku).',
-          '**Exportovat vše (ZIP)** včetně kompletní JSON zálohy.',
+          '**Export základ** – jen dvě PDF: souhrnná tabulka + jedno hromadné osvědčení (rozsah jako u hromadného PDF). Bez ZIP.',
+          '**Exportovat vše (ZIP)** – kompletní balíček včetně jednotlivých PDF a JSON zálohy.',
         ],
       },
       {

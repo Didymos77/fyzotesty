@@ -40,6 +40,8 @@ describe('in-app help content', () => {
       '11–20',
       'jen bez času',
       'osvědčení pdf',
+      'export základ',
+      'náhled pdf',
       'odeslat e-mailem',
       'šablona osvědčení',
       'aktualizovat',

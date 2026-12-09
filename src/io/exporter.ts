@@ -153,6 +153,39 @@ export async function generateIndividualCertificatesZip(
   return zipSync(files, { level: 6 });
 }
 
+/**
+ * Základní export: souhrnná tabulka PDF + jedno hromadné PDF osvědčení (ne ZIP).
+ */
+export async function generateBasicExportPdfs(
+  summaryParticipants: Participant[],
+  certificateParticipants: Participant[],
+  session: TestSession,
+  printTotalInHeader: boolean,
+  fonts?: PdfFontBundle,
+  template?: CertificateTemplateAsset | null,
+): Promise<{
+  summaryPdf: Uint8Array;
+  certificatesPdf: Uint8Array;
+  summaryFileName: string;
+  certificatesFileName: string;
+}> {
+  const datePrefix = sanitizeFilename(session.testDate || 'termin');
+  const [summaryPdf, certificatesPdf] = await Promise.all([
+    generateSummaryPdf(summaryParticipants, session, fonts),
+    generateCertificatesPdf(certificateParticipants, session, {
+      printTotalInHeader,
+      fonts,
+      template,
+    }),
+  ]);
+  return {
+    summaryPdf,
+    certificatesPdf,
+    summaryFileName: `${datePrefix}_vysledky.pdf`,
+    certificatesFileName: `${datePrefix}_osvedceni_hromadne.pdf`,
+  };
+}
+
 export async function generateCompleteSessionZip(
   participants: Participant[],
   session: TestSession,
@@ -258,6 +291,47 @@ export async function deliverFile(
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return 'downloaded';
+}
+
+/** Share/download several files (e.g. Export základ = 2 PDF). Prefers one share sheet when possible. */
+export async function deliverFiles(
+  files: { bytes: Uint8Array; fileName: string; mimeType: string }[],
+  preferShareSheet = false,
+): Promise<'shared' | 'downloaded'> {
+  if (files.length === 0) return 'downloaded';
+  if (files.length === 1) {
+    return deliverFile(files[0].bytes, files[0].fileName, files[0].mimeType, preferShareSheet);
+  }
+
+  if (preferShareSheet && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      const fileObjs = files.map(
+        (f) =>
+          new File([new Blob([f.bytes as unknown as BlobPart], { type: f.mimeType })], f.fileName, {
+            type: f.mimeType,
+          }),
+      );
+      const navWithCanShare = navigator as Navigator & {
+        canShare?: (data: ShareData) => boolean;
+      };
+      if (!navWithCanShare.canShare || navWithCanShare.canShare({ files: fileObjs })) {
+        await navigator.share({
+          files: fileObjs,
+          title: files.map((f) => f.fileName).join(', '),
+        });
+        return 'shared';
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return 'shared';
+      }
+    }
+  }
+
+  for (const f of files) {
+    await deliverFile(f.bytes, f.fileName, f.mimeType, false);
+  }
   return 'downloaded';
 }
 
