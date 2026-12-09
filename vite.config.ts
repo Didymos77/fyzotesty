@@ -39,7 +39,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,ttf,woff2,json}'],
+        globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,ttf,woff2,json}'],
+        // pdf.js worker (~1.4 MB) must stay offline-cached with the in-app PDF preview.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',

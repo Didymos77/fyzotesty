@@ -19,7 +19,6 @@ import { evaluateParticipant } from '../engine/scoring';
 import {
   assignPdfToWindow,
   certificateFileName,
-  createPdfObjectUrl,
   deliverFile,
   deliverFiles,
   exportSessionJsonBackup,
@@ -74,7 +73,7 @@ export function ResultsExportView({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [pdfPreview, setPdfPreview] = useState<{
-    url: string;
+    bytes: Uint8Array;
     title: string;
     fileName: string;
   } | null>(null);
@@ -155,10 +154,7 @@ export function ResultsExportView({
   };
 
   const closePdfPreview = () => {
-    setPdfPreview((prev) => {
-      if (prev?.url) URL.revokeObjectURL(prev.url);
-      return null;
-    });
+    setPdfPreview(null);
   };
 
   const showPdfPreview = (
@@ -171,17 +167,13 @@ export function ResultsExportView({
       onToast(`${title} otevřen v novém okně.`);
       return;
     }
-    // iPad PWA / blocked popup: in-app overlay (window.open after async never works).
+    // iPad PWA / blocked popup: in-app overlay with pdf.js canvas (iframe+blob is blank on iOS).
     try {
       blankTab?.close();
     } catch {
       // ignore
     }
-    const url = createPdfObjectUrl(bytes);
-    setPdfPreview((prev) => {
-      if (prev?.url) URL.revokeObjectURL(prev.url);
-      return { url, title, fileName };
-    });
+    setPdfPreview({ bytes, title, fileName });
     onToast(`${title} otevřen v aplikaci.`);
   };
 
@@ -699,7 +691,7 @@ export function ResultsExportView({
 
       {pdfPreview && (
         <PdfPreviewModal
-          url={pdfPreview.url}
+          bytes={pdfPreview.bytes}
           title={pdfPreview.title}
           fileName={pdfPreview.fileName}
           onClose={closePdfPreview}
